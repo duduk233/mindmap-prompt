@@ -8,6 +8,17 @@ DeepSeek Harness（`dsh`）插件：在输入框旁用思维导图与矩阵表�
 
 需要 **Node.js 22.19+** 和已安装的 `dsh`。
 
+### 通过 npm 安装（推荐）
+
+```sh
+dsh plugin --profile web add dsh-plugin-mindmap-prompt
+dsh --profile web
+```
+
+Desktop 版可在应用的插件管理页直接输入 `dsh-plugin-mindmap-prompt` 安装（或填写本地 `./packages/dsh` 目录）。
+
+### 从源码构建安装
+
 ```sh
 # 在 mindmap-prompt 仓库根目录安装依赖并构建
 npm ci
@@ -18,7 +29,7 @@ dsh plugin --profile web add ./packages/dsh
 dsh --profile web
 ```
 
-Desktop 版在应用的插件管理页直接安装本地 `packages/dsh` 目录。卸载：
+卸载：
 
 ```sh
 dsh plugin --profile web remove dsh-plugin-mindmap-prompt

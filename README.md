@@ -72,8 +72,19 @@ npm run build -w opencode-plugin-mindmap-prompt
 
 </details>
 
-<details>
-<summary><b>DeepSeek Harness（dsh Web）安装步骤</b></summary>
+<details open>
+<summary><b>DeepSeek Harness（dsh）安装步骤</b></summary>
+
+**方式一：通过 npm 包直接安装（推荐）**
+
+```sh
+dsh plugin --profile web add dsh-plugin-mindmap-prompt
+dsh --profile web
+```
+
+> Desktop 版也可在应用的插件管理页直接搜索或输入 `dsh-plugin-mindmap-prompt` 安装。
+
+**方式二：从源码本地构建安装**
 
 ```sh
 git clone https://github.com/duduk233/mindmap-prompt.git
