@@ -1,0 +1,4 @@
+- insert:
+    - id: mindmap-prompt
+      name: dsh-plugin-mindmap-prompt
+      config: {}

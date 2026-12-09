@@ -1,0 +1,23 @@
+{
+  "name": "mindmap-prompt",
+  "description": "提示导图（Mindmap Prompt）：用思维导图和矩阵表表达不可量化的提示词，避开模型训练过程中风格平均化产生的默认值，支持 OpenCode Desktop 与 DeepSeek Harness。",
+  "private": true,
+  "license": "MIT",
+  "author": "LiuL (https://github.com/duduk233)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/duduk233/mindmap-prompt.git"
+  },
+  "workspaces": ["packages/core", "packages/editor", "packages/dsh", "packages/opencode"],
+  "engines": { "node": ">=22.19" },
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm test --workspaces --if-present",
+    "verify": "node scripts/verify.mjs",
+    "check": "npm test && npm run build && npm run verify",
+    "clean": "node scripts/clean.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

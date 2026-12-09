@@ -1,0 +1,89 @@
+/* OpenCode Desktop workbench theme: Linear / Raycast / Zed precision engineering aesthetic. */
+.mmp-desktop,
+.mmp-desktop .mmp-root,
+.mmp-desktop .mmp-options,
+.mmp-desktop .mmp-set-page {
+  --mmp-font: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", system-ui, sans-serif;
+  --mmp-bg: #ffffff;
+  --mmp-bg2: #f4f5f8;
+  --mmp-canvas: #f8f9fc;
+  --mmp-fg: #141519;
+  --mmp-fg2: #4e5361;
+  --mmp-fg3: #838998;
+  --mmp-line: #e2e5ed;
+  --mmp-line2: #cdd2de;
+  --mmp-hairline: rgba(20, 21, 25, .07);
+  --mmp-hover: rgba(20, 21, 25, .045);
+  --mmp-glass: rgba(255, 255, 255, .88);
+  --mmp-brand: #4f6bff;
+  --mmp-primary: #4f6bff;
+  --mmp-primary-fg: #ffffff;
+  --mmp-root-bg: color-mix(in srgb, var(--mmp-brand) 8%, var(--mmp-bg));
+  --mmp-root-fg: var(--mmp-fg);
+  --mmp-radius-sm: 5px;
+  --mmp-radius-md: 7px;
+  --mmp-radius-lg: 9px;
+  --mmp-radius-xl: 11px;
+  --mmp-shadow-sm: 0 1px 2px rgba(16, 17, 20, .05), 0 0 0 1px var(--mmp-line);
+  --mmp-shadow-md: 0 6px 18px rgba(16, 17, 20, .08), 0 0 0 1px var(--mmp-line);
+  --mmp-shadow-lg: 0 16px 38px rgba(16, 17, 20, .14), 0 0 0 1px var(--mmp-line);
+}
+
+.mmp-desktop.mmp-dark,
+.mmp-desktop.mmp-dark .mmp-root,
+.mmp-desktop.mmp-dark .mmp-options,
+.mmp-desktop.mmp-dark .mmp-set-page {
+  --mmp-bg: #15171c;
+  --mmp-bg2: #1c1f27;
+  --mmp-canvas: #101114;
+  --mmp-fg: #eceef4;
+  --mmp-fg2: #a8b0c2;
+  --mmp-fg3: #767f95;
+  --mmp-line: rgba(255, 255, 255, .085);
+  --mmp-line2: rgba(255, 255, 255, .15);
+  --mmp-hairline: rgba(255, 255, 255, .06);
+  --mmp-hover: rgba(255, 255, 255, .07);
+  --mmp-glass: rgba(21, 23, 28, .88);
+  --mmp-brand: #748eff;
+  --mmp-primary: #5b77ff;
+  --mmp-primary-fg: #ffffff;
+  --mmp-root-bg: color-mix(in srgb, var(--mmp-brand) 16%, var(--mmp-bg));
+  --mmp-root-fg: var(--mmp-fg);
+  --mmp-shadow-sm: 0 1px 2px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .04);
+  --mmp-shadow-md: 0 8px 24px rgba(0, 0, 0, .42), 0 0 0 1px rgba(255, 255, 255, .07), inset 0 1px 0 rgba(255, 255, 255, .05);
+  --mmp-shadow-lg: 0 18px 46px rgba(0, 0, 0, .58), 0 0 0 1px rgba(255, 255, 255, .09), inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+
+.mmp-desktop { min-width: 0; }
+.mmp-desktop .mmp-starter {
+  box-shadow: var(--mmp-shadow-lg);
+}
+.mmp-desktop.mmp-dialog {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.mmp-desktop.mmp-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+}
+.mmp-desktop.mmp-dialog > .mmp-root,
+.mmp-desktop.mmp-panel > .mmp-root {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.mmp-desktop.mmp-dialog > .mmp-root {
+  border-radius: var(--mmp-radius-lg);
+  border: 1px solid var(--mmp-line);
+  overflow: hidden;
+}
+.mmp-desktop.mmp-settings { padding: 20px; }

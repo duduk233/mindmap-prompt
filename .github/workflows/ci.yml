@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.node-version'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test, build, and verify
+        run: npm run check
+
+      - name: Dry-run plugin tarballs
+        run: |
+          npm pack --dry-run -w dsh-plugin-mindmap-prompt
+          npm pack --dry-run -w opencode-plugin-mindmap-prompt

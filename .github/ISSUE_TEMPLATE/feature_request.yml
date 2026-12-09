@@ -1,0 +1,26 @@
+name: Feature Request
+description: 提出新功能建议、提示词改进或新宿主适配想法
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 想解决的问题或场景
+      placeholder: 例如：在使用矩阵表展开游戏美术规格时……
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望方案
+    validations:
+      required: true
+  - type: dropdown
+    id: scope
+    attributes:
+      label: 涉及范围
+      options:
+        - 两端通用（core / editor / 默认提示词）
+        - 仅 OpenCode Desktop
+        - 仅 DeepSeek Harness (dsh)
+        - 新增宿主适配

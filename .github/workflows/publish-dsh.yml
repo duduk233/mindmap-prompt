@@ -1,0 +1,62 @@
+name: Publish dsh-plugin-mindmap-prompt
+
+on:
+  push:
+    tags:
+      - 'dsh-v*'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        type: boolean
+        default: false
+        description: '仅演练打包与发布校验，不真正推送到 npm'
+
+concurrency:
+  group: publish-dsh
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.node-version'
+          cache: npm
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test, build, and verify
+        run: npm run check
+
+      - name: Verify tag matches package version
+        if: startsWith(github.ref, 'refs/tags/dsh-v')
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const pkg = JSON.parse(fs.readFileSync("packages/dsh/package.json", "utf8"));
+            const expected = `dsh-v${pkg.version}`;
+            if (process.env.GITHUB_REF_NAME !== expected) {
+              console.error(`Tag ${process.env.GITHUB_REF_NAME} does not match ${expected}`);
+              process.exit(1);
+            }
+          '
+
+      - name: Dry-run npm publish
+        if: inputs.dry_run == true
+        run: npm publish -w dsh-plugin-mindmap-prompt --access public --dry-run
+
+      # Configure NPM_TOKEN in GitHub repository Settings -> Secrets and variables -> Actions.
+      - name: Publish dsh-plugin-mindmap-prompt to npm
+        if: inputs.dry_run != true
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish -w dsh-plugin-mindmap-prompt --access public --provenance

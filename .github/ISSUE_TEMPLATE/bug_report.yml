@@ -1,0 +1,44 @@
+name: Bug Report
+description: 反馈插件功能异常、构建失败或宿主集成问题
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: host
+    attributes:
+      label: 宿主环境
+      options:
+        - OpenCode Desktop
+        - DeepSeek Harness (dsh Web)
+        - DeepSeek Harness Desktop
+        - 共享核心 / 编辑器 (@mindmap-prompt/core 或 editor)
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: 版本信息
+      description: 宿主版本、Node.js 版本与操作系统
+      placeholder: 例如 OpenCode Desktop 2.4.3 / Node 22.19 / macOS 15
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开思维导图编辑器...
+        2. 点击「AI 展开」...
+        3. 观察到...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望表现与实际结果
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 错误日志 / 截图（可选）
+      description: 请隐去任何 API Key 或隐私内容

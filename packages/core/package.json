@@ -1,0 +1,16 @@
+{
+  "name": "@mindmap-prompt/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./node/*.js": "./src/node/*.js",
+    "./*.js": "./src/*.js"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "mdast-util-from-markdown": "^2.1.0"
+  }
+}

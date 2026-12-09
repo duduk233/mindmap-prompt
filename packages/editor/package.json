@@ -1,0 +1,11 @@
+{
+  "name": "@mindmap-prompt/editor",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { "./*": "./src/*" },
+  "scripts": {
+    "test": "node scripts/build-test.mjs && node --test test/editor.test.mjs"
+  },
+  "dependencies": { "@mindmap-prompt/core": "0.0.0" }
+}
