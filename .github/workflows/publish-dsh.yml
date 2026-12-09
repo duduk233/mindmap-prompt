@@ -25,11 +25,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Node 24 bundles npm >= 11.5.1 required for OIDC Trusted Publishing.
+      # Omit registry-url and NODE_AUTH_TOKEN so npm performs OIDC exchange cleanly.
       - uses: actions/setup-node@v4
         with:
-          node-version-file: '.node-version'
+          node-version: '24'
           cache: npm
-          registry-url: 'https://registry.npmjs.org'
 
       - name: Install dependencies
         run: npm ci
@@ -50,13 +51,15 @@ jobs:
             }
           '
 
+      - name: Print npm CLI version
+        run: npm --version
+
       - name: Dry-run npm publish
         if: inputs.dry_run == true
         run: npm publish -w dsh-plugin-mindmap-prompt --access public --dry-run
 
-      # Configure NPM_TOKEN in GitHub repository Settings -> Secrets and variables -> Actions.
-      - name: Publish dsh-plugin-mindmap-prompt to npm
+      # Requires one-time initial package creation on npmjs.com + Trusted Publisher binding:
+      # Owner: duduk233 | Repository: mindmap-prompt | Workflow: publish-dsh.yml
+      - name: Publish dsh-plugin-mindmap-prompt to npm (OIDC)
         if: inputs.dry_run != true
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: npm publish -w dsh-plugin-mindmap-prompt --access public --provenance
