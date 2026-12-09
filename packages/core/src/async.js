@@ -31,3 +31,21 @@ export function awaitWithSignal(promise, signal) {
     )
   })
 }
+
+/**
+ * Create a cancellable timeout AbortSignal backed by a ref'd `setTimeout`.
+ * Always call `dispose()` in a `finally` block once the operation settles so
+ * timers never leak and Node 22 event loops do not exit prematurely while
+ * awaiting in-memory/mock abort listeners.
+ * @param {number} ms
+ */
+export function createTimeoutSignal(ms) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => {
+    controller.abort(new DOMException('The operation was aborted due to timeout', 'TimeoutError'))
+  }, ms)
+  return {
+    signal: controller.signal,
+    dispose: () => clearTimeout(timer),
+  }
+}

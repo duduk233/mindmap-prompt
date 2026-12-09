@@ -1,4 +1,4 @@
-import { abortError, awaitWithSignal } from '@mindmap-prompt/core/async.js'
+import { abortError, awaitWithSignal, createTimeoutSignal } from '@mindmap-prompt/core/async.js'
 import { badRequest } from '@mindmap-prompt/core/error.js'
 import { executeGeneration } from '@mindmap-prompt/core/generation.js'
 import { formatTimeoutError } from '@mindmap-prompt/core/node/host.js'
@@ -60,7 +60,8 @@ export async function resolveRoute(ctx, sessionId, routeInput) {
  */
 export async function streamModel(ctx, config, call) {
   const { route } = call
-  const timeout = AbortSignal.timeout(config.timeoutMs)
+  const timeoutHandle = createTimeoutSignal(config.timeoutMs)
+  const timeout = timeoutHandle.signal
   const combined = call.signal ? AbortSignal.any([call.signal, timeout]) : timeout
   const message = {
     id: `mindmap-prompt-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
@@ -106,6 +107,8 @@ export async function streamModel(ctx, config, call) {
   } catch (error) {
     if (timeout.aborted) throw timedOut()
     throw error
+  } finally {
+    timeoutHandle.dispose()
   }
   if (timeout.aborted) throw timedOut()
   combined.throwIfAborted()
@@ -156,7 +159,8 @@ export async function listModels(ctx, signal) {
   const now = Date.now()
   let cached = modelListCache.get(llm)
   if (!cached || cached.expiresAt <= now) {
-    const fetchSignal = AbortSignal.timeout(MODEL_INFO_TIMEOUT_MS)
+    const fetchTimeout = createTimeoutSignal(MODEL_INFO_TIMEOUT_MS)
+    const fetchSignal = fetchTimeout.signal
     const pending = Promise.all(llm.listProviders().map(async provider => {
       const models = await llm.listModels(provider.id).catch(() => [])
       const detailed = await mapLimit(models.slice(0, 60), MODEL_INFO_CONCURRENCY, async model => {
@@ -175,7 +179,10 @@ export async function listModels(ctx, signal) {
     }))
     cached = { expiresAt: now + MODEL_CACHE_TTL_MS, value: pending }
     modelListCache.set(llm, cached)
-    pending.catch(() => { if (modelListCache.get(llm)?.value === pending) modelListCache.delete(llm) })
+    pending.then(() => fetchTimeout.dispose(), () => {
+      fetchTimeout.dispose()
+      if (modelListCache.get(llm)?.value === pending) modelListCache.delete(llm)
+    })
   }
   return awaitWithSignal(cached.value, signal)
 }

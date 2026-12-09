@@ -5,6 +5,7 @@
 import { Plugin } from '@opencode/plugin'
 import { join } from 'node:path'
 import { homedir } from 'node:os'
+import { createTimeoutSignal } from '@mindmap-prompt/core/async.js'
 import { HttpError, badRequest } from '@mindmap-prompt/core/error.js'
 import {
   createWorkspaceHost, formatTimeoutError, prepareGeneration, resolveHostConfig,
@@ -64,7 +65,8 @@ export function createHandlers(ctx, config, publishStart) {
   }
 
   const handle = (run, wrap, timed = false) => async ({ action, body }, call) => {
-    const timeout = timed ? AbortSignal.timeout(config.timeoutMs) : undefined
+    const timeoutHandle = timed ? createTimeoutSignal(config.timeoutMs) : undefined
+    const timeout = timeoutHandle?.signal
     const signal = timeout ? AbortSignal.any([call.signal, timeout]) : call.signal
     try {
       signal.throwIfAborted()
@@ -75,6 +77,8 @@ export function createHandlers(ctx, config, publishStart) {
       }
       const message = timeout?.aborted ? formatTimeoutError(config.timeoutMs) : error?.message || String(error)
       return call.error('failed', message, {})
+    } finally {
+      timeoutHandle?.dispose()
     }
   }
 

@@ -15,7 +15,7 @@ import {
 } from '../src/render.js'
 import { fillTemplate } from '../src/prompts.js'
 import { WORKSPACE_ACTIONS, GENERATION_ACTIONS } from '../src/actions.js'
-import { abortError, awaitWithSignal } from '../src/async.js'
+import { abortError, awaitWithSignal, createTimeoutSignal } from '../src/async.js'
 import { extractTextBlocks } from '../src/conversation.js'
 import { summarizeStreamEvent } from '../src/generation.js'
 import {
@@ -707,6 +707,14 @@ test('actions, async primitives, and matrix paste option cloning', async () => {
   const raced = awaitWithSignal(never, pendingAc.signal)
   pendingAc.abort(new Error('cancelled'))
   await assert.rejects(() => raced, /cancelled/)
+
+  const activeTimeout = createTimeoutSignal(25)
+  const disposedTimeout = createTimeoutSignal(25)
+  disposedTimeout.dispose()
+  await new Promise(resolve => setTimeout(resolve, 40))
+  assert.equal(activeTimeout.signal.aborted, true)
+  assert.equal(activeTimeout.signal.reason?.name, 'TimeoutError')
+  assert.equal(disposedTimeout.signal.aborted, false)
 
   const srcMatrix = {
     rowHeader: '场景',
