@@ -3,6 +3,7 @@
  */
 import { badRequest } from '@mindmap-prompt/core/error.js'
 import { GENERATION_OPS, executeGeneration } from '@mindmap-prompt/core/generation.js'
+import { isEnglish } from '@mindmap-prompt/core/i18n.js'
 
 /**
  * Discover OpenCode's configured default model when no explicit route is chosen.
@@ -59,7 +60,8 @@ function splitGenerationNote(text) {
  * Execute one generation action (`suggest`, `matrix`, `compose`, or `chat`) using
  * `GENERATION_OPS` and return the collected RPC event list.
  */
-export async function runGeneration(ctx, { action, parsed, route, signal, prompts, onStart }) {
+export async function runGeneration(ctx, { action, parsed, route, signal, prompts, locale, onStart }) {
+  const en = isEnglish(locale)
   const model = {
     providerID: route.provider,
     id: route.model,
@@ -72,15 +74,17 @@ export async function runGeneration(ctx, { action, parsed, route, signal, prompt
     action,
     parsed,
     prompts,
+    locale,
     emit: event => events.push(event),
     invoke: async ({ system, user, onText }) => {
-      const prompt = `${system}${wantsNote ? noteInstruction : ''}\n\n使用以下 JSON 材料完成上述任务：\n\n${user}`
+      const bridge = en ? 'Use the following JSON material to complete the task above:' : '使用以下 JSON 材料完成上述任务：'
+      const prompt = `${system}${wantsNote ? noteInstruction : ''}\n\n${bridge}\n\n${user}`
       signal.throwIfAborted()
       await onStart?.(route)
       signal.throwIfAborted()
       const result = await ctx.experimental.generate.text({ model, prompt }, { signal })
       signal.throwIfAborted()
-      if (typeof result?.text !== 'string' || !result.text.trim()) throw new Error('模型没有返回文本')
+      if (typeof result?.text !== 'string' || !result.text.trim()) throw new Error(en ? 'The model did not return any text' : '模型没有返回文本')
       const split = wantsNote ? splitGenerationNote(result.text) : { text: result.text, explanation: '' }
       explanation = split.explanation
       events.push({ type: 'text', text: split.text.slice(-6000) })

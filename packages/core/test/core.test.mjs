@@ -13,7 +13,8 @@ import {
 import {
   composeFallback, hasAiDecides, outlineText, renderMatrix, toMarkdown,
 } from '../src/render.js'
-import { fillTemplate } from '../src/prompts.js'
+import { fillTemplate, getDefaultPrompts, getPromptInfo } from '../src/prompts.js'
+import { isEnglish, parseLanguageSetting, resolveLocale } from '../src/i18n.js'
 import { WORKSPACE_ACTIONS, GENERATION_ACTIONS } from '../src/actions.js'
 import { abortError, awaitWithSignal, createTimeoutSignal } from '../src/async.js'
 import { extractTextBlocks } from '../src/conversation.js'
@@ -756,4 +757,46 @@ test('actions, async primitives, and matrix paste option cloning', async () => {
   assert.equal(extractTextBlocks([{ type: 'text', text: '一' }, { type: 'tool', text: '略' }, { type: 'text', text: '二' }]), '一\n二')
   assert.equal(summarizeStreamEvent({ type: 'chat_remove_node', target: '色调' }), '移除 色调')
   assert.equal(summarizeStreamEvent({ type: 'route' }), null)
+})
+
+test('i18n supports English prompts, markdown/matrix rendering, and stream summaries', () => {
+  assert.equal(parseLanguageSetting('en-US'), 'en')
+  assert.equal(parseLanguageSetting('zh-CN'), 'zh')
+  assert.equal(parseLanguageSetting('unknown'), 'auto')
+  assert.equal(resolveLocale('en'), 'en')
+  assert.equal(isEnglish('en'), true)
+  assert.equal(isEnglish('zh'), false)
+
+  const enPrompts = getDefaultPrompts('en')
+  assert.match(enPrompts['map-rules'], /default: English/)
+  assert.match(enPrompts.output, /## Task/)
+  assert.equal(getPromptInfo('en')[0].title, 'Generated Prompt (Template)')
+
+  const doc = createDoc({
+    title: 'Analytics Dashboard',
+    nodes: [
+      { label: 'Layout', children: [{ label: 'Swiss grid', answer: true }] },
+      { label: 'Motion', aiDecides: true },
+    ],
+    matrix: {
+      rowHeader: 'State',
+      columns: [{ id: 'c1', label: 'Surface' }],
+      rows: [{ id: 'r1', label: 'Empty', cells: { c1: '' }, options: {}, drafts: {} }],
+    },
+  })
+  const md = toMarkdown(doc, { locale: 'en' })
+  assert.match(md, /\*\*Motion\*\*: \(Let AI decide\)/)
+  const composed = composeFallback(doc, { task: 'Redesign dashboard', locale: 'en' })
+  assert.match(composed, /## Task/)
+  assert.match(composed, /## Breakdown by State/)
+  assert.match(composed, /For items marked "\(Let AI decide\)"/)
+  assert.match(composed, /For blank table cells/)
+
+  const polishSys = composeSystemPrompt(parseComposeRequest({ source: composed }), undefined, 'en')
+  assert.match(polishSys, /\(Let AI decide\)/)
+  assert.match(polishSys, /default: English/)
+
+  assert.equal(describeTemplate({ nodes: [{ label: 'A' }], matrix: { rows: [{}], columns: [{}, {}] } }, 'en'), 'Map 1 node · Matrix 1×2')
+  assert.equal(summarizeStreamEvent({ type: 'chat_remove_node', target: 'Color' }, 'en'), 'Remove Color')
+  assert.equal(summarizeStreamEvent({ type: 'column', column: { label: 'Tone' } }, 'en'), 'Column: Tone')
 })

@@ -10,6 +10,7 @@ import { MindMapContextMenu, MindMapSelectionBar, MindMapZoomDock } from './Mind
 import { Topic } from './MindMapTopic.jsx'
 import { copyRichText, copyWithFlash } from './clipboard.js'
 import { ROOT_ID } from './constants.js'
+import { useT } from './i18n.js'
 import { STAGE_TOP, clampZoom, layoutMap, pickPosition } from './mindmapLayout.js'
 import { h, useEffect, useLayoutEffect, useMemo, useRef, useState } from './react.js'
 import { isComposingEvent, isEditableTarget } from './uiPrimitives.js'
@@ -33,8 +34,9 @@ function writeClipboard(event, doc, branch) {
 }
 
 export function MindMap({ doc, ctl, selectedId, onSelect, starter, copyText, flash }) {
+  const t = useT()
   const rootTitle = doc.title.trim()
-  const rootLabel = rootTitle || '输入关键词'
+  const rootLabel = rootTitle || t('输入关键词', 'Enter topic')
   const [editingId, setEditingId] = useState(() => !doc.title.trim() && !doc.nodes.length ? ROOT_ID : null)
   const [draft, setDraft] = useState(null)
   const [editingQuestionId, setEditingQuestionId] = useState(null)
@@ -258,12 +260,12 @@ export function MindMap({ doc, ctl, selectedId, onSelect, starter, copyText, fla
 
   const resolveCopyTarget = () => {
     if (effectiveSelected.has(ROOT_ID) || !effectiveSelected.size) {
-      return { target: undefined, toast: `已复制「${rootTitle || '思维导图'}」` }
+      return { target: undefined, toast: t(`已复制「${rootTitle || '思维导图'}」`, `Copied "${rootTitle || 'Mind Map'}"`) }
     }
     const branches = collectSelectedBranches(doc.nodes, effectiveSelected)
-    if (!branches.length) return { target: undefined, toast: `已复制「${rootTitle || '思维导图'}」` }
-    if (branches.length === 1) return { target: branches[0], toast: `已复制「${branches[0].label || '未命名'}」` }
-    return { target: branches, toast: `已复制 ${branches.length} 个节点（可 ⌘V 粘贴）` }
+    if (!branches.length) return { target: undefined, toast: t(`已复制「${rootTitle || '思维导图'}」`, `Copied "${rootTitle || 'Mind Map'}"`) }
+    if (branches.length === 1) return { target: branches[0], toast: t(`已复制「${branches[0].label || '未命名'}」`, `Copied "${branches[0].label || 'Untitled'}"`) }
+    return { target: branches, toast: t(`已复制 ${branches.length} 个节点（可 ⌘V 粘贴）`, `Copied ${branches.length} nodes (⌘V to paste)`) }
   }
 
   const copySelection = () => {
@@ -497,7 +499,7 @@ export function MindMap({ doc, ctl, selectedId, onSelect, starter, copyText, fla
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerCancel}
-        aria-label="思维导图。空白处拖拽框选节点，⌘C 复制，单击选中，双击编辑，Tab 添加子节点，Enter 添加同级，右键打开菜单"
+        aria-label={t('思维导图。空白处拖拽框选节点，⌘C 复制，单击选中，双击编辑，Tab 添加子节点，Enter 添加同级，右键打开菜单', 'Mind map. Drag blank space to marquee-select, ⌘C to copy, click to select, double-click to edit, Tab to add child, Enter to add sibling, right-click for menu')}
       >
         <div className="mmp-stage" style={{ width: `${stageW}px`, height: `${stageH}px` }}>
           <div className="mmp-stage-inner" style={{ top: `${STAGE_TOP}px`, width: `${width}px`, height: `${height}px`, transform: `scale(${zoom})` }}>

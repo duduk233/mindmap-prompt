@@ -30,7 +30,7 @@ const {
   Editor, Grid, boxesInRect, layoutMap, resolveOutputSource, formatRelativeTime,
   deriveLibraryTerms, filterLibraryItems,
   appendDraftSegment,
-  Starter, DraftSelectTrigger, LibraryTrigger, QuickLibrary, TableHero, AiDock, ComposeStep, CandidateBar, ContextBar, SettingsPage,
+  Starter, DraftSelectTrigger, LibraryTrigger, QuickLibrary, TableHero, AiDock, ComposeStep, CandidateBar, ContextBar, SettingsPage, getLocale, setLanguage,
 } = await import('./.build/editor.mjs')
 
 bindReact(React, ReactDOM)
@@ -779,4 +779,30 @@ test('ContextBar shows inline {{会话上下文}} placeholder inside background 
   }))
   assert.match(onHtml, /class="mmp-context-field"[\s\S]*mmp-ctx-placeholder[\s\S]*\{\{会话上下文\}\}[\s\S]*3 条[\s\S]*仅 AI 参考[\s\S]*aria-label="取消带上会话上下文"/)
   assert.doesNotMatch(onHtml, /mmp-ctx-tag/)
+})
+
+test('editor UI switches cleanly to English when language is set to en', () => {
+  setLanguage('en')
+  try {
+    assert.equal(getLocale(), 'en')
+    const settingsHtml = renderToString(React.createElement(SettingsPage))
+    assert.match(settingsHtml, /Language &amp; AI Model/)
+    assert.match(settingsHtml, /Follow composer model/)
+    assert.match(settingsHtml, /Loading templates…/)
+    assert.match(settingsHtml, /Loading prompt templates…/)
+
+    const ctxHtml = renderToString(React.createElement(ContextBar, {
+      notes: 'Project: demo',
+      onNotes() {},
+      convo: { available: true, withContext: true, messages: 3, total: 3, chars: 120 },
+      onWithContext() {},
+      withDraft: true,
+      onWithDraft() {},
+    }))
+    assert.match(ctxHtml, /\{\{Conversation Context\}\}/)
+    assert.match(ctxHtml, /3 msgs/)
+    assert.match(ctxHtml, /AI ref only/)
+  } finally {
+    setLanguage('auto')
+  }
 })

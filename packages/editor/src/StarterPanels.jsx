@@ -6,6 +6,7 @@ import { segmentWords } from '@mindmap-prompt/core/draft.js'
 import { matrixRangeToHtml, matrixRangeToTsv } from '@mindmap-prompt/core/matrix-exchange.js'
 import { copyRichText, copyWithFlash } from './clipboard.js'
 import { Btn, ConfirmButton, Icon, InlineEdit } from './common.jsx'
+import { useT } from './i18n.js'
 import {
   LibraryTrigger, QuickLibrary, deriveLibraryTerms,
   filterLibraryItems, formatRelativeTime,
@@ -43,6 +44,7 @@ export function appendDraftSegment(current, segment) {
 
 /** Button + popover with read-only source draft above and editable topic input below. */
 export function DraftSelectTrigger({ draft, keyword, onSelect }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const anchorRef = useRef(null)
   const text = String(draft || '').trim()
@@ -55,11 +57,11 @@ export function DraftSelectTrigger({ draft, keyword, onSelect }) {
         disabled={!text}
         aria-expanded={open}
         aria-haspopup="dialog"
-        title={text ? '打开输入框原文，划选文字填入主题（支持多段选取与编辑）' : '输入框为空，输入内容后可选取'}
+        title={text ? t('打开输入框原文，划选文字填入主题（支持多段选取与编辑）', 'Open composer draft and highlight text to set the topic') : t('输入框为空，输入内容后可选取', 'Composer is empty')}
         onClick={() => setOpen(v => !v)}
       >
         <Icon name="edit" size={12} />
-        <span>从输入框选词</span>
+        <span>{t('从输入框选词', 'Pick from draft')}</span>
       </button>
       {open && text ? (
         <DraftSelectPopover
@@ -75,6 +77,7 @@ export function DraftSelectTrigger({ draft, keyword, onSelect }) {
 }
 
 function DraftSelectPopover({ anchorRef, text, keyword, onSelect, onClose }) {
+  const t = useT()
   const sourceRef = useRef(null)
   const targetRef = useRef(null)
   const draggingRef = useRef(false)
@@ -112,31 +115,31 @@ function DraftSelectPopover({ anchorRef, text, keyword, onSelect, onClose }) {
   }
 
   return (
-    <div className="mmp-lib-pop mmp-draft-pop" role="dialog" aria-label="从输入框选词" data-mmp-overlay="true">
+    <div className="mmp-lib-pop mmp-draft-pop" role="dialog" aria-label={t('从输入框选词', 'Pick from draft')} data-mmp-overlay="true">
       <div className="mmp-draft-select-head">
-        <span className="mmp-lib-heading">输入框文本</span>
-        <button type="button" className="mmp-x" title="关闭" aria-label="关闭" onClick={onClose}>×</button>
+        <span className="mmp-lib-heading">{t('输入框文本', 'Composer draft')}</span>
+        <button type="button" className="mmp-x" title={t('关闭', 'Close')} aria-label={t('关闭', 'Close')} onClick={onClose}>×</button>
       </div>
       <textarea
         id="mmp-draft-source"
         ref={sourceRef}
         readOnly
-        aria-label="输入框原文"
+        aria-label={t('输入框原文', 'Composer draft text')}
         className="mmp-textarea mmp-draft-select-area"
         value={text}
         rows={Math.min(6, Math.max(3, text.split('\n').length + 1))}
         onMouseDown={() => { draggingRef.current = true }}
         onKeyDown={onEnterApply}
       />
-      <label className="mmp-draft-label" htmlFor="mmp-draft-target">主题</label>
+      <label className="mmp-draft-label" htmlFor="mmp-draft-target">{t('主题', 'Topic')}</label>
       <textarea
         id="mmp-draft-target"
         ref={targetRef}
-        aria-label="主题内容"
+        aria-label={t('主题内容', 'Topic text')}
         className="mmp-textarea mmp-draft-edit-area"
         value={value}
         rows={2}
-        placeholder="从上方划词填入，或直接输入"
+        placeholder={t('从上方划词填入，或直接输入', 'Highlight text above or type directly')}
         onChange={event => setValue(event.target.value)}
         onKeyDown={onEnterApply}
       />
@@ -146,7 +149,7 @@ function DraftSelectPopover({ anchorRef, text, keyword, onSelect, onClose }) {
             type="button"
             className="mmp-link mmp-word-more"
             onClick={() => { setValue(''); targetRef.current?.focus() }}
-          >清空</button>
+          >{t('清空', 'Clear')}</button>
         ) : <span />}
         <button
           type="button"
@@ -154,7 +157,7 @@ function DraftSelectPopover({ anchorRef, text, keyword, onSelect, onClose }) {
           disabled={!value.trim()}
           onClick={apply}
         >
-          <span>设为主题</span>
+          <span>{t('设为主题', 'Set topic')}</span>
           <kbd className="mmp-kbd mmp-btn-kbd">↩</kbd>
         </button>
       </div>
@@ -178,6 +181,7 @@ function StarterToolsBar({ doc, draft, keyword, onSelectWord, libraryProps, extr
 }
 
 export function Starter({ doc, draft, update, onExpand, libraryProps }) {
+  const t = useT()
   const words = useMemo(() => segmentWords(draft || ''), [draft])
   const keyword = doc.title.trim()
   const selectWord = word => update(d => ({ ...d, title: word }), 'title')
@@ -187,17 +191,17 @@ export function Starter({ doc, draft, update, onExpand, libraryProps }) {
       <div className="mmp-starter-head">
         <Btn
           icon="spark"
-          label={keyword ? `AI 展开「${keyword}」` : 'AI 展开'}
+          label={keyword ? t(`AI 展开「${keyword}」`, `Expand "${keyword}" with AI`) : t('AI 展开', 'AI Expand')}
           kind="primary"
           className="mmp-btn-lg"
           kbd="⌘↩"
           disabled={!keyword}
-          title={keyword ? `让 AI 围绕「${keyword}」展开维度` : '先在左侧输入关键词，或点下方分词填入'}
+          title={keyword ? t(`让 AI 围绕「${keyword}」展开维度`, `Let AI expand dimensions for "${keyword}"`) : t('先在左侧输入关键词，或点下方分词填入', 'Enter a topic on the left or click a word chip below')}
           onClick={onExpand}
         />
         <div className="mmp-starter-hints">
-          <span><kbd className="mmp-kbd">Tab</kbd> 加节点</span>
-          <span><kbd className="mmp-kbd">⌘V</kbd> 粘贴</span>
+          <span><kbd className="mmp-kbd">Tab</kbd>{` ${t('加节点', 'Add node')}`}</span>
+          <span><kbd className="mmp-kbd">⌘V</kbd>{` ${t('粘贴', 'Paste')}`}</span>
         </div>
       </div>
       <DraftWordChips words={words} keyword={keyword} onSelect={selectWord} />
@@ -207,6 +211,7 @@ export function Starter({ doc, draft, update, onExpand, libraryProps }) {
 }
 
 function TableRootPill({ value, placeholder, compact, onChange, onExpand, canRun }) {
+  const t = useT()
   const [editing, setEditing] = useState(false)
   const trimmed = value.trim()
 
@@ -216,7 +221,7 @@ function TableRootPill({ value, placeholder, compact, onChange, onExpand, canRun
         <InlineEdit
           value={value}
           placeholder={placeholder}
-          ariaLabel="表格主题"
+          ariaLabel={t('表格主题', 'Table topic')}
           onFinish={(next, _refocus, modEnter) => {
             if (next !== undefined) onChange(next)
             setEditing(false)
@@ -231,7 +236,7 @@ function TableRootPill({ value, placeholder, compact, onChange, onExpand, canRun
     <button
       type="button"
       className={`mmp-topic is-root mmp-table-root${trimmed ? '' : ' is-placeholder'}${compact ? ' is-compact' : ''}`}
-      title={compact ? '点击编辑表格主题' : '点击输入表格主题'}
+      title={compact ? t('点击编辑表格主题', 'Click to edit table topic') : t('点击输入表格主题', 'Click to enter table topic')}
       onClick={() => setEditing(true)}
     >
       <span className="mmp-topic-line">
@@ -245,6 +250,7 @@ export function TableHero({
   doc, draft, started, filledCount, busy, wantColumns, onWantColumns,
   ctl, mctl, onExpand, copyText, flash, libraryProps,
 }) {
+  const t = useT()
   const [showCols, setShowCols] = useState(false)
   const words = useMemo(() => segmentWords(draft || ''), [draft])
   const keyword = doc.title.trim()
@@ -255,7 +261,7 @@ export function TableHero({
     if (!doc.matrix) return
     return copyWithFlash(
       () => copyRichText(matrixRangeToTsv(doc.matrix), matrixRangeToHtml(doc.matrix), copyText),
-      '已复制整张表格（可粘贴到 Numbers / Excel / 飞书）',
+      t('已复制整张表格（可粘贴到 Numbers / Excel / 飞书）', 'Copied entire table (paste into Excel / Numbers / Markdown)'),
       flash,
     )
   }
@@ -265,23 +271,23 @@ export function TableHero({
       <div className="mmp-table-bar">
         <TableRootPill
           value={doc.title}
-          placeholder="未命名表格"
+          placeholder={t('未命名表格', 'Untitled table')}
           compact
           onChange={title => ctl.setTitle(title)}
         />
         <span className="mmp-grow" />
-        <Btn icon="copy" label="复制表格" kind="soft" title="复制整张表格（兼容 Numbers / Excel / 飞书）" onClick={copyTable} />
+        <Btn icon="copy" label={t('复制表格', 'Copy table')} kind="soft" title={t('复制整张表格（兼容 Numbers / Excel / 飞书）', 'Copy entire table (Excel / Numbers / Lark compatible)')} onClick={copyTable} />
         {busy ? (
-          <Btn label="生成中…" kind="primary" loading disabled />
+          <Btn label={t('生成中…', 'Generating…')} kind="primary" loading disabled />
         ) : (
           <ConfirmButton
             icon="spark"
-            label="重新生成表格"
-            confirmLabel={`确认替换（已填 ${filledCount} 格）`}
+            label={t('重新生成表格', 'Regenerate table')}
+            confirmLabel={t(`确认替换（已填 ${filledCount} 格）`, `Replace (${filledCount} filled)?`)}
             kind="soft"
             disabled={!hasSeed}
             needsConfirm={filledCount > 0}
-            title="按当前主题重新生成整张表（会替换当前内容，可撤销）"
+            title={t('按当前主题重新生成整张表（会替换当前内容，可撤销）', 'Regenerate the entire table for this topic (replaces current content, undoable)')}
             onConfirm={onExpand}
           />
         )}
@@ -301,7 +307,7 @@ export function TableHero({
     >
       <TableRootPill
         value={doc.title}
-        placeholder="输入表格主题"
+        placeholder={t('输入表格主题', 'Enter table topic')}
         onChange={title => ctl.setTitle(title)}
         onExpand={onExpand}
         canRun={hasSeed}
@@ -309,16 +315,16 @@ export function TableHero({
       <div className="mmp-starter mmp-table-starter">
         <div className="mmp-starter-head">
           {busy ? (
-            <Btn label="生成中…" kind="primary" className="mmp-btn-lg" loading disabled />
+            <Btn label={t('生成中…', 'Generating…')} kind="primary" className="mmp-btn-lg" loading disabled />
           ) : (
             <Btn
               icon="spark"
-              label={keyword ? `AI 生成「${keyword}」表格` : 'AI 生成表格'}
+              label={keyword ? t(`AI 生成「${keyword}」表格`, `Generate "${keyword}" table`) : t('AI 生成表格', 'AI Generate Table')}
               kind="primary"
               className="mmp-btn-lg"
               kbd="⌘↩"
               disabled={!hasSeed}
-              title={hasSeed ? `围绕「${keyword}」生成多维度表格` : '先在左侧输入表格主题，或点下方分词填入'}
+              title={hasSeed ? t(`围绕「${keyword}」生成多维度表格`, `Generate a matrix table for "${keyword}"`) : t('先在左侧输入表格主题，或点下方分词填入', 'Enter a table topic on the left or click a word chip below')}
               onClick={onExpand}
             />
           )}
@@ -333,29 +339,29 @@ export function TableHero({
           extra={
             <Fragment>
               <span className="mmp-starter-sep" aria-hidden="true" />
-              <Btn icon="plus" label="新建空表" kind="soft" className="mmp-word-btn" onClick={mctl.createEmpty} />
+              <Btn icon="plus" label={t('新建空表', 'Blank table')} kind="soft" className="mmp-word-btn" onClick={mctl.createEmpty} />
               {!showColumnsRow ? (
-                <Btn label="指定列" kind="soft" className="mmp-word-btn" title="可选：提前指定希望表格包含哪些列" onClick={() => setShowCols(true)} />
+                <Btn label={t('指定列', 'Specify columns')} kind="soft" className="mmp-word-btn" title={t('可选：提前指定希望表格包含哪些列', 'Optional: specify columns to include')} onClick={() => setShowCols(true)} />
               ) : null}
             </Fragment>
           }
         />
         {showColumnsRow ? (
           <div className="mmp-table-cols-row">
-            <label className="mmp-keyword-label" htmlFor="mmp-columns-input">想要的列</label>
+            <label className="mmp-keyword-label" htmlFor="mmp-columns-input">{t('想要的列', 'Columns')}</label>
             <input
               id="mmp-columns-input"
               className="mmp-input mmp-keyword-input"
               value={wantColumns}
-              placeholder="如：动效、音效、文案"
+              placeholder={t('如：动效、音效、文案', 'e.g. motion, audio, copy')}
               onChange={event => onWantColumns(event.target.value)}
               onKeyDown={event => { if (event.key === 'Enter' && !isComposingEvent(event) && hasSeed && !busy) onExpand() }}
             />
             <button
               type="button"
               className="mmp-x"
-              title="收起并清空"
-              aria-label="收起想要的列"
+              title={t('收起并清空', 'Collapse and clear')}
+              aria-label={t('收起想要的列', 'Hide columns input')}
               onClick={() => { onWantColumns(''); setShowCols(false) }}
             >×</button>
           </div>

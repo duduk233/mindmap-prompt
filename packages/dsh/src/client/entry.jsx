@@ -13,6 +13,7 @@ import { configureEditor } from '@mindmap-prompt/editor/api.js'
 import { Editor } from '@mindmap-prompt/editor/Editor.jsx'
 import { SettingsPage } from '@mindmap-prompt/editor/SettingsPage.jsx'
 import { Icon } from '@mindmap-prompt/editor/common.jsx'
+import { L, useT } from '@mindmap-prompt/editor/i18n.js'
 import { disposePersistence, getDocEntry } from '@mindmap-prompt/editor/store.js'
 import { archiveIfSent } from '@mindmap-prompt/editor/archive.js'
 import { readTextSelection } from '@mindmap-prompt/editor/clipboard.js'
@@ -127,6 +128,7 @@ function useWatchSent(sessionId, nodes) {
 /** Composer tool-row launcher + accessible modal dialog. */
 function ComposerButton(props) {
   const { sessionId, session, inputActions, useInput } = props
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [largeWindow, setLargeWindow] = useState(true)
   const [confirmClose, setConfirmClose] = useState(false)
@@ -243,8 +245,8 @@ function ComposerButton(props) {
         ref={launcherRef}
         type="button"
         className={`mmp-launcher${open ? ' is-open' : ''}`}
-        title="提示导图：先在输入框选中想展开的词（可选），再点这里"
-        aria-label="提示导图"
+        title={t('提示导图：先在输入框选中想展开的词（可选），再点这里', 'Mindmap Prompt: optionally select a phrase in the composer, then click here')}
+        aria-label={t('提示导图', 'Mindmap Prompt')}
         aria-expanded={open}
         aria-pressed={open}
         disabled={!sessionId}
@@ -256,20 +258,20 @@ function ComposerButton(props) {
         }}
       >
         <Icon name="map" size={15} />
-        <span>提示导图</span>
+        <span>{t('提示导图', 'Mindmap Prompt')}</span>
       </button>
       {open && sessionId ? createPortal(
-        <div className="mmp-modal mmp-theme" role="dialog" aria-modal="true" aria-label="提示导图">
+        <div className="mmp-modal mmp-theme" role="dialog" aria-modal="true" aria-label={t('提示导图', 'Mindmap Prompt')}>
           <div className="mmp-modal-mask" onClick={requestClose} />
           <div className={`mmp-modal-card${largeWindow ? '' : ' is-compact'}`} data-mmp-undo-scope ref={cardRef} tabIndex={-1}>
             {confirmClose ? (
               <div className="mmp-alert-mask" onClick={() => setConfirmClose(false)}>
-                <div ref={alertRef} className="mmp-alert-card" role="alertdialog" aria-modal="true" aria-label="停止当前生成并关闭" tabIndex={-1} onClick={e => e.stopPropagation()}>
-                  <div className="mmp-alert-title">停止当前生成并关闭？</div>
-                  <p className="mmp-alert-body">AI 正在生成内容，关闭后会中止本次请求。</p>
+                <div ref={alertRef} className="mmp-alert-card" role="alertdialog" aria-modal="true" aria-label={t('停止当前生成并关闭', 'Stop generation and close')} tabIndex={-1} onClick={e => e.stopPropagation()}>
+                  <div className="mmp-alert-title">{t('停止当前生成并关闭？', 'Stop current generation and close?')}</div>
+                  <p className="mmp-alert-body">{t('AI 正在生成内容，关闭后会中止本次请求。', 'AI is still generating. Closing now will cancel the request.')}</p>
                   <div className="mmp-alert-actions">
-                    <button type="button" className="mmp-btn mmp-btn-soft" onClick={() => setConfirmClose(false)}>继续等待</button>
-                    <button type="button" className="mmp-btn mmp-btn-danger" onClick={closeNow}>停止并关闭</button>
+                    <button type="button" className="mmp-btn mmp-btn-soft" onClick={() => setConfirmClose(false)}>{t('继续等待', 'Keep waiting')}</button>
+                    <button type="button" className="mmp-btn mmp-btn-danger" onClick={closeNow}>{t('停止并关闭', 'Stop & close')}</button>
                   </div>
                 </div>
               </div>
@@ -284,7 +286,7 @@ function ComposerButton(props) {
               onClose={requestClose}
               onBusy={on => { busyRef.current = on; if (!on) setConfirmClose(false) }}
               onDeliver={deliver}
-              sendTitle="将提示词填入输入框并立即发送"
+              sendTitle={t('将提示词填入输入框并立即发送', 'Insert prompt into composer and send immediately')}
               afterDeliver={closeNow}
             />
           </div>
@@ -296,10 +298,11 @@ function ComposerButton(props) {
 }
 
 function SettingsSection() {
+  const t = useT()
   return (
     <div className="mmp-settings-section mmp-theme">
-      <h2 className="mmp-settings-h">提示导图</h2>
-      <p className="mmp-set-note">输入框里「提示导图」按钮打开的编辑器用到的模型、模板库和提示词模板。这些选项也在「插件」页 → dsh-plugin-mindmap-prompt 里。</p>
+      <h2 className="mmp-settings-h">{t('提示导图', 'Mindmap Prompt')}</h2>
+      <p className="mmp-set-note">{t('输入框里「提示导图」按钮打开的编辑器用到的模型、模板库和提示词模板。这些选项也在「插件」页 → dsh-plugin-mindmap-prompt 里。', 'Language, model, template library, and prompt templates for the Mindmap Prompt editor. Also available under Plugins → dsh-plugin-mindmap-prompt.')}</p>
       <SettingsPage />
     </div>
   )
@@ -329,7 +332,7 @@ export function factory(require) {
         name: 'settings.section',
         id: 'mindmap-prompt',
         order: 90,
-        label: () => '提示导图',
+        label: () => L('提示导图', 'Mindmap Prompt'),
       }, SettingsSection))
     },
   }

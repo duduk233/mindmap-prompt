@@ -2,11 +2,12 @@
  * Shared model lookup, display formatting, and per-session choice cache helpers.
  */
 import { call, storageKey } from './api.js'
+import { getLocale } from './i18n.js'
 
 export const MODEL_SEP = '\u0000'
 const CHOICE_LIMIT = 60
 
-const ROUTE_NOTE = {
+const ROUTE_NOTE_ZH = {
   picked: '插件设置',
   config: '插件配置文件',
   composer: '跟随会话',
@@ -14,6 +15,16 @@ const ROUTE_NOTE = {
   session: '会话上次使用的模型',
   'recent-session': '最近会话使用的模型',
   fallback: '默认模型',
+}
+
+const ROUTE_NOTE_EN = {
+  picked: 'Plugin setting',
+  config: 'Plugin config',
+  composer: 'Follow session',
+  custom: 'Session override',
+  session: 'Last session model',
+  'recent-session': 'Recent session model',
+  fallback: 'Default model',
 }
 
 /** @type {Map<string, Promise<any>>} */
@@ -59,5 +70,8 @@ export function lowestEffort(model) {
 
 export function routeText(route) {
   if (!route) return ''
-  return `${route.model}${route.reasoningEffort ? ` · ${route.reasoningEffort}` : ''}${ROUTE_NOTE[route.source] ? `（${ROUTE_NOTE[route.source]}）` : ''}`
+  const en = getLocale() === 'en'
+  const note = (en ? ROUTE_NOTE_EN : ROUTE_NOTE_ZH)[route.source]
+  const suffix = note ? (en ? ` (${note})` : `（${note}）`) : ''
+  return `${route.model}${route.reasoningEffort ? ` · ${route.reasoningEffort}` : ''}${suffix}`
 }

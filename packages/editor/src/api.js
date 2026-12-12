@@ -1,10 +1,12 @@
 import { useEffect, useState } from './react.js'
+import { getLocale, reloadLanguageFromStorage, syncLanguageFromSettings } from './i18n.js'
 
 let host
 
 // Each plugin bundles its own editor and provides its host services at setup.
 export function configureEditor(options) {
   host = options
+  reloadLanguageFromStorage()
 }
 
 export function storageKey(key) {
@@ -55,8 +57,14 @@ function notify(event, detail) {
   globalThis.dispatchEvent?.(new CustomEvent(storageKey(`event:${event}`), { detail }))
 }
 
+const LOCALE_ACTIONS = new Set(['prompts', 'save-prompt', 'reset-prompt'])
+
 export async function call(action, body = {}, signal) {
-  const value = await host.request(action, body, signal)
+  const payload = LOCALE_ACTIONS.has(action) && body && typeof body === 'object' && !('locale' in body)
+    ? { ...body, locale: getLocale() }
+    : body
+  const value = await host.request(action, payload, signal)
+  if (action === 'settings' || action === 'save-settings') syncLanguageFromSettings(value)
   if (CHANGES.has(action)) notify(CHANGED, { action })
   if (HISTORY_CHANGES.has(action)) notify(HISTORY_CHANGED, { action })
   if (TEMPLATE_CHANGES.has(action)) notify(TEMPLATES_CHANGED, { action })
@@ -90,7 +98,10 @@ export function onSessionChanged(sessionId, fn) {
 }
 
 export function generate(action, body, onEvent, signal) {
-  return host.generate(action, body, onEvent, signal)
+  const payload = body && typeof body === 'object' && !('locale' in body)
+    ? { ...body, locale: getLocale() }
+    : body
+  return host.generate(action, payload, onEvent, signal)
 }
 
 /**

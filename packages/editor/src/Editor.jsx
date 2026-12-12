@@ -14,6 +14,7 @@ import { ComposeStep } from './ComposeStep.jsx'
 import { CHAT_KEY, COMPOSE_KEY, MATRIX_KEY, ROOT_ID } from './constants.js'
 import { createMapActions } from './createMapActions.js'
 import { createMatrixActions } from './createMatrixActions.js'
+import { useLocale, useT } from './i18n.js'
 import { MapStep } from './MapStep.jsx'
 import { ModelMenu } from './ModelMenu.jsx'
 import { Fragment, h, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from './react.js'
@@ -29,9 +30,12 @@ import { ArchivedBanner, ContextBar, DraftBanner } from './WorkspaceChrome.jsx'
 
 export function Editor({
   sessionId, context = {}, onDeliver, afterDeliver, onClose, onBusy, copyText = copyFromBrowser,
-  canSend = true, sendLabel = '直接发送', sendTitle, fillLabel, fillTitle,
+  canSend = true, sendLabel, sendTitle, fillLabel, fillTitle,
   standalone, embedded, largeWindow, onToggleSize, getModel,
 }) {
+  const locale = useLocale()
+  const t = useT()
+  const resolvedSendLabel = sendLabel ?? t('直接发送', 'Send')
   const read = useCallback(() => getDocEntry(sessionId), [sessionId])
   const entry = useSyncExternalStore(useCallback(listener => subscribe(sessionId, listener), [sessionId]), read, read)
   const provisional = useMemo(() => createDoc({ title: context.selection || '' }), [sessionId])
@@ -85,7 +89,8 @@ export function Editor({
     background: briefRef.current.background,
     outputSource: resolveOutputSource(d, view),
     template: outputTemplate,
-  }), [outputTemplate, view])
+    locale,
+  }), [outputTemplate, view, locale])
 
   const aiStream = useAiStream({ sessionId, getModel, withContextRef, onBusy, flash })
   const { busy, run, setRun, abortKey, stopAll } = aiStream
@@ -154,11 +159,11 @@ export function Editor({
 
   const restart = () => {
     resetDoc('map')
-    flash('已清空画布，按 ⌘Z 可恢复')
+    flash(t('已清空画布，按 ⌘Z 可恢复', 'Canvas cleared (⌘Z to undo)'))
   }
   const restartFromDraft = () => {
     resetDoc()
-    flash('已按输入框的新内容重新开始，按 ⌘Z 可撤销')
+    flash(t('已按输入框的新内容重新开始，按 ⌘Z 可撤销', 'Restarted from updated composer draft (⌘Z to undo)'))
   }
   const keepMap = () => update(d => ({ ...d, draftSeen: draft }))
 
@@ -180,7 +185,7 @@ export function Editor({
             await call('save-history', { entry: buildHistoryEntry(snapshot, sessionId, text) })
           }
         } catch (error) {
-          flash(`已发送，历史保存失败，画布仍保留：${error.message}`, 'error')
+          flash(t(`已发送，历史保存失败，画布仍保留：${error.message}`, `Sent, but saving history failed (canvas kept): ${error.message}`), 'error')
           return
         }
       } else if (!standalone) {
@@ -251,10 +256,10 @@ export function Editor({
     <Fragment>
       <ModelMenu sessionId={sessionId} getModel={getModel} flash={flash} />
       {onToggleSize ? (
-        <Btn icon={largeWindow ? 'minimize' : 'maximize'} title={largeWindow ? '缩小工作台' : '放大工作台'} onClick={onToggleSize} />
+        <Btn icon={largeWindow ? 'minimize' : 'maximize'} title={largeWindow ? t('缩小工作台', 'Compact window') : t('放大工作台', 'Expand window')} onClick={onToggleSize} />
       ) : null}
       {onClose ? (
-        <button type="button" className="mmp-btn mmp-btn-icon mmp-close-btn" title="关闭（Esc）" aria-label="关闭" onClick={onClose}>
+        <button type="button" className="mmp-btn mmp-btn-icon mmp-close-btn" title={t('关闭（Esc）', 'Close (Esc)')} aria-label={t('关闭', 'Close')} onClick={onClose}>
           <Icon name="close" size={14} />
         </button>
       ) : null}
@@ -342,7 +347,7 @@ export function Editor({
           onDeliver={deliver}
           delivering={delivering}
           canSend={!standalone && canSend}
-          sendLabel={sendLabel}
+          sendLabel={resolvedSendLabel}
           sendTitle={sendTitle}
           fillLabel={fillLabel}
           fillTitle={fillTitle}
@@ -387,9 +392,9 @@ export function Editor({
               className="mmp-link"
               onClick={() => {
                 if (toast.restore()) setToast(null)
-                else flash('画布已有后续修改，可从工具栏逐步撤销')
+                else flash(t('画布已有后续修改，可从工具栏逐步撤销', 'Canvas changed since then; use toolbar Undo'))
               }}
-            >撤销</button>
+            >{t('撤销', 'Undo')}</button>
           ) : null}
         </div>
       ) : null}

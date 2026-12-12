@@ -5,12 +5,13 @@ import { splitColumns } from '@mindmap-prompt/core/draft.js'
 import { applyMatrixEventToMatrix } from '@mindmap-prompt/core/matrix.js'
 import { applyMatrixPaste, normalizeRange, parseMatrixClipboard } from '@mindmap-prompt/core/matrix-exchange.js'
 import {
-  DEFAULT_ROW_HEADER, acceptMatrixDrafts, clearMatrixDrafts,
+  acceptMatrixDrafts, clearMatrixDrafts, getDefaultRowHeader,
   isMatrixRenderable, matrixDrafts, newId,
 } from '@mindmap-prompt/core/model.js'
 import { renderMatrix } from '@mindmap-prompt/core/render.js'
 import { htmlTableToGrid } from './clipboard.js'
 import { FILL_KEY, MATRIX_KEY, MORE_KEY } from './constants.js'
+import { L, getLocale } from './i18n.js'
 
 export function createMatrixActions({
   docRef,
@@ -36,7 +37,7 @@ export function createMatrixActions({
     rowHeader: m?.rowHeader || '',
     columns: (m?.columns || []).map(c => c.label.trim()).filter(Boolean),
     rows: (m?.rows || []).map(r => r.label.trim()).filter(Boolean),
-    table: renderMatrix(m),
+    table: renderMatrix(m, { locale: getLocale() }),
   })
 
   const applyMatrixEvent = (event, runId) => patchMatrix(m => applyMatrixEventToMatrix(m, event), `ai:${runId}`)
@@ -49,8 +50,8 @@ export function createMatrixActions({
     fill: async () => {
       const m = docRef.current.matrix
       if (!isMatrixRenderable(m)) return
-      const done = await runStream(FILL_KEY, 'matrix', 'AI 填写空白格', 'matrix', matrixBody(m, 'fill'), applyMatrixEvent)
-      if (done) flash('AI 草稿已填入空白格：蓝色的是草稿，采用或改过之后才会写进提示词')
+      const done = await runStream(FILL_KEY, 'matrix', L('AI 填写空白格', 'AI Fill Empty Cells'), 'matrix', matrixBody(m, 'fill'), applyMatrixEvent)
+      if (done) flash(L('AI 草稿已填入空白格：蓝色的是草稿，采用或改过之后才会写进提示词', 'AI drafts filled into empty cells (highlighted in blue; accept or edit to include in prompt)'))
     },
     acceptDrafts: () => update(d => {
       const matrix = acceptMatrixDrafts(d.matrix)
@@ -68,7 +69,7 @@ export function createMatrixActions({
     createEmpty: () => update(d => ({
       ...d,
       matrix: {
-        rowHeader: DEFAULT_ROW_HEADER,
+        rowHeader: getDefaultRowHeader(getLocale()),
         columns: [{ id: newId(), label: '', question: '' }],
         rows: [{ id: newId(), label: '', cells: {}, options: {}, drafts: {} }],
       },
@@ -77,7 +78,7 @@ export function createMatrixActions({
       const d = docRef.current
       const effectiveKeyword = d.title.trim()
       if (!effectiveKeyword) {
-        flash('先在左侧输入表格主题，或点下方分词填入', 'error')
+        flash(L('先在左侧输入表格主题，或点下方分词填入', 'Enter a table topic on the left or click a word chip below'), 'error')
         return
       }
       update(current => current.draftSeen === draft ? current : ({ ...current, draftSeen: draft }), '', { history: false })
@@ -85,7 +86,7 @@ export function createMatrixActions({
       const done = await runStream(
         MATRIX_KEY,
         'matrix',
-        `生成表格「${effectiveKeyword}」`,
+        L(`生成表格「${effectiveKeyword}」`, `Generate table "${effectiveKeyword}"`),
         'matrix',
         { ...matrixBody(null, 'matrix'), keyword: effectiveKeyword, wanted: splitColumns(wantColumns) },
         (event, runId) => {
@@ -94,19 +95,24 @@ export function createMatrixActions({
           applyMatrixEvent(event, runId)
         },
       )
-      if (done) flash('表格生成好了：点格子填写，或让 AI 针对这一格给候选')
+      if (done) flash(L('表格生成好了：点格子填写，或让 AI 针对这一格给候选', 'Table ready: click any cell to edit or ask AI for options'))
     },
     more: async mode => {
       const m = docRef.current.matrix
       const done = await runStream(
         MORE_KEY,
         'matrix',
-        mode === 'rows' ? 'AI 补充行' : 'AI 补充列',
+        mode === 'rows' ? L('AI 补充行', 'AI Add Rows') : L('AI 补充列', 'AI Add Columns'),
         'matrix',
         matrixBody(m, mode),
         applyMatrixEvent,
       )
-      if (done) flash(`AI 加了 ${done.count} ${mode === 'rows' ? '行' : '列'}`)
+      if (done) {
+        flash(L(
+          `AI 加了 ${done.count} ${mode === 'rows' ? '行' : '列'}`,
+          `Added ${done.count} ${mode === 'rows' ? (done.count === 1 ? 'row' : 'rows') : (done.count === 1 ? 'column' : 'columns')}`,
+        ))
+      }
     },
     cellAi: async (rowId, columnId) => {
       const d = docRef.current
@@ -118,19 +124,19 @@ export function createMatrixActions({
       await runStream(
         cellKey(rowId, columnId),
         'values',
-        `候选「${row.label} × ${column.label}」`,
+        L(`候选「${row.label} × ${column.label}」`, `Options "${row.label} × ${column.label}"`),
         'suggest',
         {
           mode: 'values',
           background: d.background,
           keyword: d.title,
-          path: [`${m.rowHeader || '行'}：${row.label}`],
+          path: [`${m.rowHeader || L('行', 'Row')}${L('：', ': ')}${row.label}`],
           label: column.label,
           question: column.question,
           value: row.cells[columnId] || '',
           existing: row.options?.[columnId] || [],
           siblings: [],
-          outline: renderMatrix(m),
+          outline: renderMatrix(m, { locale: getLocale() }),
         },
         (event, runId) => {
           if (event.type !== 'value') return
@@ -178,7 +184,7 @@ export function createMatrixActions({
         return result ? { ...d, matrix: result.matrix } : d
       })
       if (!result) return { handled: false }
-      flash(`已粘贴 ${result.rows}×${result.cols} 格（⌘Z 可撤销）`)
+      flash(L(`已粘贴 ${result.rows}×${result.cols} 格（⌘Z 可撤销）`, `Pasted ${result.rows}×${result.cols} cells (⌘Z to undo)`))
       return { handled: true, range: result.range }
     },
     clearRange: range => {
@@ -206,7 +212,7 @@ export function createMatrixActions({
         })
         return cleared ? { ...cur, rows: nextRows } : cur
       })
-      if (cleared) flash(`已清空 ${cleared} 格（⌘Z 可撤销）`)
+      if (cleared) flash(L(`已清空 ${cleared} 格（⌘Z 可撤销）`, `Cleared ${cleared} ${cleared === 1 ? 'cell' : 'cells'} (⌘Z to undo)`))
     },
   }
 }

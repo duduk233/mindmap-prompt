@@ -10,7 +10,7 @@ import {
   CONVERSATION_NOTE, MAX_FIELD, MAX_KEYWORD, MAX_LABEL, MAX_OUTLINE,
   MAX_ROW_HEADER, cleanCells, clip, clipList, createJsonLinesReader,
 } from './ai-protocol.js'
-import { DEFAULT_PROMPTS } from './prompts.js'
+import { getDefaultPrompts } from './prompts.js'
 import { badRequest } from './error.js'
 import { newId } from './model.js'
 
@@ -56,9 +56,12 @@ const MATRIX_FORMAT = `Output format: JSON Lines. One JSON object per line, noth
 /**
  * @param {MatrixRequest} request
  * @param {Record<string, string>} [prompts]
+ * @param {unknown} [locale]
  * @returns {string}
  */
-export function matrixSystemPrompt(request, prompts = DEFAULT_PROMPTS) {
+export function matrixSystemPrompt(request, prompts, locale) {
+  const defaults = getDefaultPrompts(locale)
+  const resolved = prompts || defaults
   const task = request.mode === 'fill'
     ? 'Task: the matrix exists (see "table"). Draft a value for every EMPTY cell. Keep filled cells unchanged and omit them. Keep one consistent style per column (unit, granularity, phrasing) and follow the established aesthetic instead of generic defaults. Each value is short, concrete, and directly usable. Emit one "row" line per row that has empty cells, using exact existing row and column labels.'
     : request.mode === 'rows'
@@ -68,7 +71,7 @@ export function matrixSystemPrompt(request, prompts = DEFAULT_PROMPTS) {
         : request.wanted.length
           ? 'Task: build the matrix for the keyword. The user already chose the columns in "wanted_columns": emit those exact labels as the first column lines in that order, each with its question; add at most 2 more only if clearly essential.'
           : 'Task: build the matrix for the keyword.'
-  return [prompts.guide, request.conversation ? CONVERSATION_NOTE : '', prompts['table-rules'], task, MATRIX_FORMAT].filter(Boolean).join('\n\n')
+  return [resolved.guide || defaults.guide, request.conversation ? CONVERSATION_NOTE : '', resolved['table-rules'] || defaults['table-rules'], task, MATRIX_FORMAT].filter(Boolean).join('\n\n')
 }
 
 /**

@@ -7,6 +7,8 @@
  * JSON Lines formats) stay in code and are not editable.
  */
 
+import { isEnglish } from './i18n.js'
+
 export const DEFAULT_PROMPTS = {
   guide: `Turn a user's vague idea into a concrete, structured prompt by decomposing it into pickable dimensions. You bring the craft vocabulary; the user decides.
 
@@ -71,6 +73,72 @@ export const PROMPT_INFO = [
 ]
 
 export const PROMPT_NAMES = PROMPT_INFO.map(info => info.name)
+
+export const DEFAULT_PROMPTS_EN = {
+  guide: DEFAULT_PROMPTS.guide,
+  'map-rules': `Rules for nodes:
+- "label": 2–10 word/char noun phrase. "question": one short plain question.
+- Leaves carry "options": 3–5 concrete, prompt-ready candidates (never bare adjectives like "nice"). Skip the domain's #1 cliché (e.g. blue-purple + Inter, generic neon CG); span mutually distinct schools, eras, or physical media from restrained to bold long-tail — never near-duplicates of one safe default. Options are candidates, not decisions.
+- Branches (nodes with children in this reply) carry no options.
+- Siblings share one axis and abstraction level, stay distinct, never restate the keyword or settled background, and order by impact (overall style first).
+- Use the user material's language (default: English).`,
+  'table-rules': `A matrix lays out objects (rows) × dimensions (columns).
+- Pick the best row axis for this domain with a short header ("State", "Page", "Role"...).
+- Rows: 4–8 distinct objects in natural order, concise labels.
+- Columns: 4–7 concrete craft dimensions (most important first) with a short question each; never restate the keyword, row header, or vague quality labels.
+- Cells: leave empty unless already fixed by the background/keyword; pre-filled values are short, style-specific, and directly usable.
+- Use the user material's language (default: English).`,
+  polish: `Revise "draft_markdown" into ONE crisp, concrete Markdown prompt. Treat "draft_markdown" as the authoritative text: preserve every explicit requirement, concrete value, table, and intentional omission; never flatten into prose, dilute to generic adjectives, or pull extra requirements from context.
+Guidelines:
+1. Keep the draft's structure ("## Task", "## Background", "##" sections, nested bullets, GFM tables); tighten wording only where clearer. If an overall style/medium/reference is locked in, make it clear as the governing direction.
+2. Consolidate any avoid / do-not / exclude items into "## Constraints" as "Avoid ...", anchored to positive replacements above (omit if none).
+{{#decide_marker}}3. Group items marked "{{decide_marker}}" into "## Up to You" as "Fill in ... consistently with the established style above without reverting to generic defaults, and explain your reasoning" (omit if none).{{/decide_marker}}
+4. List genuine contradictions inside the draft under "## Open Questions" with both sides for confirmation without resolving them (omit if none).
+Rules: keep every concrete value verbatim; "conversation" is read-only context (never output it or supplement the draft with it); match the draft's language (default: English); output only the revised prompt (no preface or outer code fence).`,
+  output: `{{#task}}
+## Task
+
+{{task}}
+
+{{#keyword}}Specific requirements for "{{keyword}}" follow below.{{/keyword}}
+{{/task}}
+{{^task}}{{#keyword}}Complete the task for "{{keyword}}" following the requirements below.{{/keyword}}{{/task}}
+
+{{#background}}
+## Background
+
+{{background}}
+{{/background}}
+
+{{answers}}
+
+{{#table}}
+## Breakdown by {{table_header}}
+
+{{table}}
+{{/table}}
+
+{{notes}}
+`,
+}
+
+export const PROMPT_INFO_EN = [
+  { name: 'output', title: 'Generated Prompt (Template)', description: 'Format for step 2 template assembly (no model call). Placeholders: {{task}} task text in standalone mode, {{keyword}} root topic, {{background}} editable background at top, {{answers}} mind map answers, {{table}} matrix table, {{table_header}} matrix row header, {{notes}} closing notes; {{#name}}…{{/name}} keeps block when non-empty, {{^name}}…{{/name}} when empty.' },
+  { name: 'polish', title: 'AI Polish', description: 'Instructions for AI Polish: revises the current draft (draft_markdown) as authoritative input. {{#decide_marker}}…{{/decide_marker}} is kept when "Let AI decide" items exist, and {{decide_marker}} is replaced with that marker.' },
+  { name: 'guide', title: 'AI Decomposition Guide', description: 'Shared by map expansion, matrix generation, and candidate suggestions: defines the AI role and how vague terms are broken down into concrete choices.' },
+  { name: 'map-rules', title: 'Mind Map Node Rules', description: 'Rules for node labels, guiding questions, and candidate options when expanding the mind map.' },
+  { name: 'table-rules', title: 'Matrix Table Rules', description: 'Rules for rows, columns, and pre-filled cells when generating the matrix table.' },
+]
+
+/** @param {unknown} [locale] */
+export function getDefaultPrompts(locale) {
+  return isEnglish(locale) ? DEFAULT_PROMPTS_EN : DEFAULT_PROMPTS
+}
+
+/** @param {unknown} [locale] */
+export function getPromptInfo(locale) {
+  return isEnglish(locale) ? PROMPT_INFO_EN : PROMPT_INFO
+}
 
 /**
  * Fill a template: `{{#name}}…{{/name}}` blocks are kept when `name` is

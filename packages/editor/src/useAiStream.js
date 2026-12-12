@@ -4,6 +4,7 @@
  */
 import { summarizeStreamEvent } from '@mindmap-prompt/core/generation.js'
 import { generate } from './api.js'
+import { getLocale } from './i18n.js'
 import { getSessionChoice } from './modelHelpers.js'
 import { useEffect, useRef, useState } from './react.js'
 
@@ -113,7 +114,7 @@ export function useAiStream({ sessionId, getModel, withContextRef, onBusy, flash
             flushDeltas()
             onItem?.(event, id)
           } else {
-            const label = summarizeStreamEvent(event)
+            const label = summarizeStreamEvent(event, getLocale())
             if (label !== null) {
               flushDeltas()
               patchRun(r => ({ ...r, items: [...r.items, label] }))

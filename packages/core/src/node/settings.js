@@ -3,6 +3,7 @@
  * state (`session-models.json`), backed by concurrency-safe atomic JSON stores.
  */
 import { badRequest } from '../error.js'
+import { parseLanguageSetting } from '../i18n.js'
 import { parseModelSetting } from '../model-route.js'
 import { createJsonFileStore } from './fs.js'
 
@@ -48,8 +49,11 @@ function cleanMap(raw) {
 export function createSettingsStore(file) {
   const store = createJsonFileStore(file, {
     pretty: true,
-    defaultValue: () => ({ model: { mode: 'default' } }),
-    parse: raw => ({ model: parseModelSetting(raw?.model) }),
+    defaultValue: () => ({ model: { mode: 'default' }, language: 'auto' }),
+    parse: raw => ({
+      model: parseModelSetting(raw?.model),
+      language: parseLanguageSetting(raw?.language),
+    }),
   })
 
   return {
@@ -58,11 +62,12 @@ export function createSettingsStore(file) {
       return store.read()
     },
     write(input) {
-      return store.update(() => {
-        const model = parseModelSetting(input?.model)
+      return store.update(current => {
+        const model = input && 'model' in input ? parseModelSetting(input.model) : current.model
+        const language = input && 'language' in input ? parseLanguageSetting(input.language) : current.language
         return {
-          next: { model },
-          result: { model },
+          next: { model, language },
+          result: { model, language },
         }
       })
     },

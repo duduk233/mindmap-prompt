@@ -1,6 +1,7 @@
 import { abortError, awaitWithSignal, createTimeoutSignal } from '@mindmap-prompt/core/async.js'
 import { badRequest } from '@mindmap-prompt/core/error.js'
 import { executeGeneration } from '@mindmap-prompt/core/generation.js'
+import { isEnglish } from '@mindmap-prompt/core/i18n.js'
 import { formatTimeoutError } from '@mindmap-prompt/core/node/host.js'
 import { safeGet } from './cordis.js'
 
@@ -77,7 +78,12 @@ export async function streamModel(ctx, config, call) {
   }
   let text = ''
   let finish
-  const timedOut = () => new Error(formatTimeoutError(config.timeoutMs, '可在插件配置里调大 timeoutMs，或换一个更快的模型'))
+  const en = isEnglish(config.locale)
+  const timedOut = () => new Error(formatTimeoutError(
+    config.timeoutMs,
+    en ? 'increase timeoutMs in plugin config or pick a faster model' : '可在插件配置里调大 timeoutMs，或换一个更快的模型',
+    config.locale,
+  ))
   try {
     let resolved = proposed
     let dispatch = options => ctx.llm.stream(options)
@@ -113,10 +119,14 @@ export async function streamModel(ctx, config, call) {
   if (timeout.aborted) throw timedOut()
   combined.throwIfAborted()
   if (finish?.kind === 'max-tokens' && !text.trim()) {
-    throw new Error(`模型输出达到上限（maxTokens=${config.maxTokens}），推理模型可能把额度用在了思考上；可调大 maxTokens，或在模型选择里降低推理强度`)
+    throw new Error(en
+      ? `Model output hit maxTokens (${config.maxTokens}); reasoning models may spend the budget on thinking. Increase maxTokens or lower reasoning effort.`
+      : `模型输出达到上限（maxTokens=${config.maxTokens}），推理模型可能把额度用在了思考上；可调大 maxTokens，或在模型选择里降低推理强度`)
   }
   if (finish && finish.kind !== 'stop' && finish.kind !== 'max-tokens') {
-    throw new Error(`模型调用失败：${finish.failure?.message || finish.kind}`)
+    throw new Error(en
+      ? `Model call failed: ${finish.failure?.message || finish.kind}`
+      : `模型调用失败：${finish.failure?.message || finish.kind}`)
   }
   return text
 }
@@ -130,6 +140,7 @@ export async function runGeneration(ctx, config, action, request, route, emit, s
     action,
     parsed: request,
     prompts: config.prompts,
+    locale: config.locale,
     emit,
     invoke: ({ system, user, onText }) => streamModel(ctx, config, {
       route,

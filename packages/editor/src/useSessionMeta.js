@@ -10,6 +10,7 @@ import {
   call, onHistoryChanged, onSessionChanged, onSettingsChanged,
   onTemplatesChanged, useHostResource,
 } from './api.js'
+import { L } from './i18n.js'
 import { useEffect, useMemo, useRef, useState } from './react.js'
 import { useTransientStatus } from './uiPrimitives.js'
 
@@ -70,8 +71,8 @@ export function useSessionMeta({ sessionId, context = {}, stored, standalone, up
       notesTimer.current = undefined
       if (notesPending.current?.sessionId === targetSid) notesPending.current = null
       call('save-session-background', { sessionId: targetSid, background: value }).then(
-        () => { if (activeSessionRef.current === targetSid) showNotesStatus('已保存') },
-        error => { if (activeSessionRef.current === targetSid) showNotesStatus(`保存失败：${error.message}`, { autoClear: false }) },
+        () => { if (activeSessionRef.current === targetSid) showNotesStatus(L('已保存', 'Saved')) },
+        error => { if (activeSessionRef.current === targetSid) showNotesStatus(`${L('保存失败：', 'Save failed: ')}${error.message}`, { autoClear: false }) },
       )
     }, 600)
   }
@@ -102,7 +103,7 @@ export function useSessionMeta({ sessionId, context = {}, stored, standalone, up
     setConvo(current => ({ ...current, withDraft: on }))
     call('save-session-context', { sessionId: targetSid, withDraft: on }).catch(error => {
       if (activeSessionRef.current === targetSid) setConvo(current => ({ ...current, withDraft: prev }))
-      flash(`保存失败：${error.message}`, 'error')
+      flash(`${L('保存失败：', 'Save failed: ')}${error.message}`, 'error')
     })
   }
 
@@ -118,7 +119,7 @@ export function useSessionMeta({ sessionId, context = {}, stored, standalone, up
         withContextRef.current = prev
         setConvo(current => ({ ...current, withContext: prev }))
       }
-      flash(`保存失败：${error.message}`, 'error')
+      flash(`${L('保存失败：', 'Save failed: ')}${error.message}`, 'error')
     })
     if (on) {
       call('session-context', { sessionId: targetSid }).then(

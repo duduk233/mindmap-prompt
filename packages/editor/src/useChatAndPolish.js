@@ -3,10 +3,11 @@
  * non-destructive AI polish draft generation/review.
  */
 import { applyChatEventToDoc } from '@mindmap-prompt/core/chat.js'
-import { AI_DECIDES, findNode, newId } from '@mindmap-prompt/core/model.js'
+import { AI_DECIDES, AI_DECIDES_EN, findNode, newId } from '@mindmap-prompt/core/model.js'
 import { outlineText, renderMatrix } from '@mindmap-prompt/core/render.js'
 import { appendChat, createThread, getChatEntry, patchChat, selectThread } from './chatStore.js'
 import { CHAT_KEY, COMPOSE_KEY, ROOT_ID } from './constants.js'
+import { L, getLocale } from './i18n.js'
 import { useCallback, useRef, useState } from './react.js'
 
 export function useChatAndPolish({
@@ -44,8 +45,8 @@ export function useChatAndPolish({
     if (snap.action !== 'suggest' && snap.action !== 'matrix') return
     if (!snap.items.length && snap.status !== 'done' && snap.status !== 'error') return
     const summary = snap.status === 'error'
-      ? (snap.error || '生成失败')
-      : snap.explanation || (snap.items.length ? `已生成 ${snap.items.length} 项` : '已完成')
+      ? (snap.error || L('生成失败', 'Generation failed'))
+      : snap.explanation || (snap.items.length ? L(`已生成 ${snap.items.length} 项`, `Generated ${snap.items.length} items`) : L('已完成', 'Done'))
     const now = Date.now()
     appendChat(sessionId, [
       { id: newId('cu-'), role: 'user', kind: 'action', text: snap.title, at: now },
@@ -68,7 +69,7 @@ export function useChatAndPolish({
       selectThread(sessionId, existingId)
       return existingId
     }
-    const label = titleHint ? `润色「${String(titleHint).slice(0, 12)}」` : '润色微调'
+    const label = titleHint ? L(`润色「${String(titleHint).slice(0, 12)}」`, `Polish "${String(titleHint).slice(0, 16)}"`) : L('润色微调', 'Polish')
     return createThread(sessionId, { scope: 'compose', title: label })
   }
 
@@ -82,9 +83,9 @@ export function useChatAndPolish({
     const done = await runStream(
       COMPOSE_KEY,
       'compose',
-      'AI 润色',
+      L('AI 润色', 'AI Polish'),
       'compose',
-      { keyword: d.title, source, includeDecideMarker: source.includes(AI_DECIDES) },
+      { keyword: d.title, source, includeDecideMarker: source.includes(AI_DECIDES) || source.includes(AI_DECIDES_EN) },
       undefined,
       {
         onDelta: (kind, chunk, signal) => {
@@ -100,10 +101,10 @@ export function useChatAndPolish({
     if (!getChatEntry(sessionId).threads.some(t => t.id === threadId)) return
     const now = Date.now()
     appendChat(sessionId, [
-      { id: newId('cu-'), role: 'user', kind: 'action', text: d.title.trim() ? `AI 润色「${d.title.trim()}」` : 'AI 润色当前提示词', at: now },
+      { id: newId('cu-'), role: 'user', kind: 'action', text: d.title.trim() ? L(`AI 润色「${d.title.trim()}」`, `AI Polish "${d.title.trim()}"`) : L('AI 润色当前提示词', 'AI Polish current prompt'), at: now },
       {
         id: newId('ca-'), role: 'assistant', kind: 'action',
-        text: '已生成润色建议，可在主区对比后决定是否采用，或直接告诉我哪里需要继续微调。',
+        text: L('已生成润色建议，可在主区对比后决定是否采用，或直接告诉我哪里需要继续微调。', 'Polish proposal ready. Review the diff above before accepting, or tell me what else to adjust.'),
         proposal: done.prompt, status: 'done', at: now,
       },
     ], { threadId, scope: 'compose' })
@@ -114,7 +115,7 @@ export function useChatAndPolish({
     if (!text.trim()) return
     update(current => ({ ...current, composed: text }))
     clearPolishState()
-    flash('已采用润色结果（⌘Z 可撤销）')
+    flash(L('已采用润色结果（⌘Z 可撤销）', 'Applied polished prompt (⌘Z to undo)'))
   }
 
   const abortPolish = () => {
@@ -157,8 +158,8 @@ export function useChatAndPolish({
       activeView: inCompose ? 'compose' : view,
       keyword: d.title,
       background: d.background,
-      outline: inCompose ? '' : outlineText(d.nodes),
-      table: inCompose ? '' : renderMatrix(d.matrix),
+      outline: inCompose ? '' : outlineText(d.nodes, 0, undefined, getLocale()),
+      table: inCompose ? '' : renderMatrix(d.matrix, { locale: getLocale() }),
       draft: inCompose ? currentPromptText(d) : '',
       proposed: inCompose ? (polishDraft?.text || '') : '',
       rowHeader: inCompose ? '' : (d.matrix?.rowHeader || ''),
@@ -179,7 +180,7 @@ export function useChatAndPolish({
     await runStream(
       CHAT_KEY,
       'chat',
-      'AI 对话',
+      L('AI 对话', 'AI Chat'),
       'chat',
       request,
       (event, runId) => {
@@ -233,17 +234,17 @@ export function useChatAndPolish({
             error: snap.error || '',
             ...(!msg.text && snap.status === 'done'
               ? (draftedPrompt
-                  ? { text: '已生成新版润色建议，可在上方对比后决定是否采用。' }
+                  ? { text: L('已生成新版润色建议，可在上方对比后决定是否采用。', 'Updated polish proposal ready to review above.') }
                   : appliedCount > 0
-                    ? { text: `已按你的要求更新画布（共 ${appliedCount} 项改动）。` }
+                    ? { text: L(`已按你的要求更新画布（共 ${appliedCount} 项改动）。`, `Updated canvas with ${appliedCount} ${appliedCount === 1 ? 'change' : 'changes'}.`) }
                     : {})
               : {}),
           }), targetThreadId)
           if (draftedPrompt && snap.status === 'done') {
             if (docRef.current.step !== 'compose') update(cur => ({ ...cur, step: 'compose' }), '', { history: false })
-            flash('已生成新版润色建议，确认后可点「采用此版」')
+            flash(L('已生成新版润色建议，确认后可点「采用此版」', 'Updated polish proposal ready — click Accept to apply'))
           } else if (appliedCount > 0 && snap.status === 'done') {
-            flash(`已按追问更新画布（${appliedCount} 项，⌘Z 可撤销）`)
+            flash(L(`已按追问更新画布（${appliedCount} 项，⌘Z 可撤销）`, `Updated canvas (${appliedCount} ${appliedCount === 1 ? 'change' : 'changes'}, ⌘Z to undo)`))
           }
         },
       },

@@ -7,7 +7,8 @@ import {
   allocateRef, clip, clipList, createJsonLinesReader, normalizeNodeFields,
 } from './ai-protocol.js'
 import { badRequest } from './error.js'
-import { DEFAULT_PROMPTS } from './prompts.js'
+import { isEnglish } from './i18n.js'
+import { getDefaultPrompts } from './prompts.js'
 
 const MODES = new Set(['children', 'values', 'concretize'])
 
@@ -63,16 +64,20 @@ Example lines (format only; do not copy these specific topics or values):
  * System prompt for one suggestion call.
  * @param {SuggestRequest} request
  * @param {Record<string, string>} [prompts]
+ * @param {unknown} [locale]
  * @returns {string}
  */
-export function suggestSystemPrompt(request, prompts = DEFAULT_PROMPTS) {
+export function suggestSystemPrompt(request, prompts, locale) {
+  const defaults = getDefaultPrompts(locale)
+  const resolved = prompts || defaults
+  const defaultLang = isEnglish(locale) ? 'English' : 'Simplified Chinese'
   if (request.mode === 'values') {
     return [
-      prompts.guide,
+      resolved.guide || defaults.guide,
       request.conversation ? CONVERSATION_NOTE : '',
       `Task: propose ${request.count} distinct, prompt-ready candidates (<60 chars, none in existing). Skip the #1 cliché; span distinct schools, eras, or media from the long tail, harmonized with "tree_so_far".`,
       'Output format: JSON Lines, one object per line, nothing else: {"value": "..."}',
-      'Use the user material\'s language (default: Simplified Chinese).',
+      `Use the user material's language (default: ${defaultLang}).`,
     ].filter(Boolean).join('\n\n')
   }
   const task = request.mode === 'concretize'
@@ -80,7 +85,7 @@ export function suggestSystemPrompt(request, prompts = DEFAULT_PROMPTS) {
     : request.depth === 2
       ? `Task: the target is the keyword itself. Propose ${request.count} top-level aspects it decomposes into in this domain, and under each aspect 2–4 child dimensions one ladder step more concrete. Aspects are branches; their children are leaves with options.`
       : `Task: propose ${request.count} child dimensions for the target, one ladder step more concrete than the target. Leaves only, unless a child clearly needs one more level. Do not repeat existing children.`
-  return [prompts.guide, request.conversation ? CONVERSATION_NOTE : '', prompts['map-rules'], task, NODE_FORMAT].filter(Boolean).join('\n\n')
+  return [resolved.guide || defaults.guide, request.conversation ? CONVERSATION_NOTE : '', resolved['map-rules'] || defaults['map-rules'], task, NODE_FORMAT].filter(Boolean).join('\n\n')
 }
 
 /**

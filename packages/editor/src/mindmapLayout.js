@@ -5,6 +5,7 @@
 import { looksLikeOutline } from '@mindmap-prompt/core/map-exchange.js'
 import { countNodes } from '@mindmap-prompt/core/model.js'
 import { ROOT_ID } from './constants.js'
+import { L } from './i18n.js'
 
 export { looksLikeOutline }
 
@@ -21,7 +22,7 @@ export function clampZoom(z) {
 }
 
 export function answerText(node) {
-  return node.aiDecides ? '交给 AI 决定' : ''
+  return node.aiDecides ? L('交给 AI 决定', 'Let AI decide') : ''
 }
 
 /** Return ids of layout boxes intersecting a normalized world-space marquee rectangle. */
@@ -47,7 +48,7 @@ function textWidth(text, size) {
 function measure(label, node, showInput) {
   const root = !node
   const answer = node && !showInput ? answerText(node) : ''
-  const text = `${label || '未命名'}${answer ? `：${answer}` : ''}`
+  const text = `${label || L('未命名', 'Untitled')}${answer ? `${L('：', ': ')}${answer}` : ''}`
   const widths = text.split('\n').map(line => textWidth(line, root ? 16 : 13))
   if (node && !node.enabled) widths[widths.length - 1] += 46
   const padding = root ? 36 : 29

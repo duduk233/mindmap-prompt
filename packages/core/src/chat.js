@@ -8,8 +8,9 @@ import {
   MAX_PROMPT_DOC, MAX_ROW_HEADER, allocateRef, cleanCells, cleanOptions, clip,
   clipList, createJsonLinesReader, normalizeNodeFields, unwrapText,
 } from './ai-protocol.js'
-import { DEFAULT_PROMPTS, fillTemplate } from './prompts.js'
-import { AI_DECIDES, findNode, insertNodes, removeNode, suggestionToNode, updateNode } from './model.js'
+import { fillTemplate, getDefaultPrompts } from './prompts.js'
+import { isEnglish } from './i18n.js'
+import { findNode, getAiDecides, insertNodes, removeNode, suggestionToNode, updateNode } from './model.js'
 import { applyMatrixEventToMatrix } from './matrix.js'
 import { badRequest } from './error.js'
 
@@ -96,27 +97,32 @@ Allowed line types:
  * System prompt for a follow-up chat call.
  * @param {ChatRequest} request
  * @param {Record<string, string>} [prompts]
+ * @param {unknown} [locale]
  * @returns {string}
  */
-export function chatSystemPrompt(request, prompts = DEFAULT_PROMPTS) {
+export function chatSystemPrompt(request, prompts, locale) {
+  const defaults = getDefaultPrompts(locale)
+  const resolved = prompts || defaults
+  const en = isEnglish(locale)
+  const withLang = text => en ? text.replaceAll('Simplified Chinese', 'English') : text
   if (request.activeView === 'compose') {
-    const polishRules = fillTemplate(prompts.polish || DEFAULT_PROMPTS.polish, {
-      decide_marker: AI_DECIDES,
+    const polishRules = fillTemplate(resolved.polish || defaults.polish, {
+      decide_marker: getAiDecides(locale),
     }).trim()
     return [
       polishRules,
       request.conversation ? CONVERSATION_NOTE : '',
-      COMPOSE_CHAT_FORMAT,
+      withLang(COMPOSE_CHAT_FORMAT),
     ].filter(Boolean).join('\n\n')
   }
   const includeMapRules = request.activeView === 'map' || !!request.outline
   const includeTableRules = request.activeView === 'grid' || !!request.table
   return [
-    prompts.guide,
+    resolved.guide || defaults.guide,
     request.conversation ? CONVERSATION_NOTE : '',
-    includeMapRules ? prompts['map-rules'] : '',
-    includeTableRules ? prompts['table-rules'] : '',
-    CHAT_TASK_AND_FORMAT,
+    includeMapRules ? (resolved['map-rules'] || defaults['map-rules']) : '',
+    includeTableRules ? (resolved['table-rules'] || defaults['table-rules']) : '',
+    withLang(CHAT_TASK_AND_FORMAT),
   ].filter(Boolean).join('\n\n')
 }
 

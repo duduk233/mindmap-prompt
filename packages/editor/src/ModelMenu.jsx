@@ -6,6 +6,7 @@ import { h, Fragment, useEffect, useRef, useState } from './react.js'
 import { resolveBaseRoute } from '@mindmap-prompt/core/model-route.js'
 import { call, onSessionChanged, onSettingsChanged } from './api.js'
 import { Icon } from './common.jsx'
+import { useT } from './i18n.js'
 import {
   MODEL_SEP, findModel, getSessionChoice, invalidateSessionChoice,
   lowestEffort, rememberSessionChoice,
@@ -13,6 +14,7 @@ import {
 import { rovingKeyDown, useDismissableLayer } from './uiPrimitives.js'
 
 export function ModelMenu({ sessionId, getModel, flash }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [choice, setChoice] = useState(null)
   const [plugin, setPlugin] = useState(null)
@@ -72,7 +74,7 @@ export function ModelMenu({ sessionId, getModel, flash }) {
     call('save-session-model', { sessionId, choice: next }).catch(e => {
       setChoice(previous)
       rememberSessionChoice(sessionId, Promise.resolve(previous))
-      flash?.(`保存模型选择失败：${e.message}`, 'error')
+      flash?.(`${t('保存模型选择失败：', 'Failed to save model selection: ')}${e.message}`, 'error')
     })
   }
 
@@ -87,15 +89,15 @@ export function ModelMenu({ sessionId, getModel, flash }) {
   const buttonLabel = mode === 'model'
     ? `${choice.model}${effortText(choice)}`
     : mode === 'session'
-      ? (composer ? `${composer.model}${effortText(composer)}` : '跟随会话')
-      : defaultRoute ? `${defaultRoute.model}${effortText(defaultRoute)}` : '默认'
+      ? (composer ? `${composer.model}${effortText(composer)}` : t('跟随会话', 'Follow session'))
+      : defaultRoute ? `${defaultRoute.model}${effortText(defaultRoute)}` : t('默认', 'Default')
 
   const defaultDesc = defaultRoute
     ? `${defaultRoute.model}${effortText(defaultRoute)}`
-    : '跟随当前会话'
+    : t('跟随当前会话', 'Follow current session')
   const sessionDesc = composer
     ? `${composer.model}${effortText(composer)}`
-    : composer === undefined ? '读取中…' : '宿主模型'
+    : composer === undefined ? t('读取中…', 'Loading…') : t('宿主模型', 'Host model')
 
   const pickItem = next => {
     save(next)
@@ -127,10 +129,10 @@ export function ModelMenu({ sessionId, getModel, flash }) {
         className={`mmp-model-btn${open ? ' is-open' : ''}`}
         aria-haspopup="menu"
         aria-expanded={open}
-        title="本会话 AI 调用使用的模型"
+        title={t('本会话 AI 调用使用的模型', 'Model used for AI calls in this session')}
         onClick={() => setOpen(v => !v)}
       >
-        <span className="mmp-model-k">模型</span>
+        <span className="mmp-model-k">{t('模型', 'Model')}</span>
         <span className="mmp-model-v">{buttonLabel}</span>
         <span className="mmp-model-caret" aria-hidden="true">▾</span>
       </button>
@@ -139,7 +141,7 @@ export function ModelMenu({ sessionId, getModel, flash }) {
           ref={menuRef}
           className="mmp-model-pop"
           role="menu"
-          aria-label="本会话的模型"
+          aria-label={t('本会话的模型', 'Session model')}
           data-mmp-overlay="true"
           onKeyDown={event => rovingKeyDown(event, '[role="menuitemradio"]')}
         >
@@ -152,7 +154,7 @@ export function ModelMenu({ sessionId, getModel, flash }) {
               onClick={() => pickItem({ mode: 'plugin' })}
             >
               <span className="mmp-menu-check" aria-hidden="true">{mode === 'plugin' ? <Icon name="check" size={13} /> : null}</span>
-              <span className="mmp-menu-label">默认</span>
+              <span className="mmp-menu-label">{t('默认', 'Default')}</span>
               <span className="mmp-menu-sub">{defaultDesc}</span>
             </button>
             <button
@@ -163,7 +165,7 @@ export function ModelMenu({ sessionId, getModel, flash }) {
               onClick={() => pickItem({ mode: 'session' })}
             >
               <span className="mmp-menu-check" aria-hidden="true">{mode === 'session' ? <Icon name="check" size={13} /> : null}</span>
-              <span className="mmp-menu-label">跟随当前会话</span>
+              <span className="mmp-menu-label">{t('跟随当前会话', 'Follow current session')}</span>
               <span className="mmp-menu-sub">{sessionDesc}</span>
             </button>
             {mode === 'model' && !found ? (
@@ -203,16 +205,16 @@ export function ModelMenu({ sessionId, getModel, flash }) {
                 })}
               </Fragment>
             ))}
-            {!models && !error ? <div className="mmp-menu-note">读取模型列表…</div> : null}
+            {!models && !error ? <div className="mmp-menu-note">{t('读取模型列表…', 'Loading models…')}</div> : null}
             {error ? <div className="mmp-menu-note is-error">{error}</div> : null}
           </div>
           {activeRoute?.provider && activeRoute?.model && activeInfo?.efforts?.length ? (
             <div className="mmp-model-effort-bar">
-              <span className="mmp-muted">思考强度</span>
+              <span className="mmp-muted">{t('思考强度', 'Reasoning')}</span>
               <div
                 className="mmp-seg mmp-seg-sm"
                 role="radiogroup"
-                aria-label="思考强度"
+                aria-label={t('思考强度', 'Reasoning effort')}
                 onKeyDown={event => rovingKeyDown(event, '[role="radio"]', { orientation: 'horizontal', activateOnFocus: true })}
               >
                 {activeInfo.efforts.map(effort => {

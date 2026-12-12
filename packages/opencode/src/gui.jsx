@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client'
 import { bindReact } from '@mindmap-prompt/editor/react.js'
 import { archiveIfSent } from '@mindmap-prompt/editor/archive.js'
 import { readTextSelection } from '@mindmap-prompt/editor/clipboard.js'
+import { L, getLocale, subscribeLocale } from '@mindmap-prompt/editor/i18n.js'
 import { disposePersistence } from '@mindmap-prompt/editor/store.js'
 import { Editor } from '@mindmap-prompt/editor/Editor.jsx'
 import { SettingsPage as EditorSettingsPage } from '@mindmap-prompt/editor/SettingsPage.jsx'
@@ -15,8 +16,8 @@ import { ID, Mindmap, STANDALONE } from './rpc.js'
 import { bindTransport, createPluginReadyGate, generateWithProgress } from './client/api.js'
 import layoutCSS from './client/layout.css?inline'
 
-const TITLE = '提示导图'
 const TAB = 'workspace'
+const titleText = () => L('提示导图', 'Mindmap Prompt')
 
 function ReactView(props) {
   const container = document.createElement('div')
@@ -52,17 +53,17 @@ function Workbench(props) {
   const onDeliver = async (text, mode) => {
     const { session, composer } = latest
     if (!session) {
-      const [directory] = await ctx.desktop?.pick({ directory: true, title: '选择新会话的工作目录' }) ?? []
+      const [directory] = await ctx.desktop?.pick({ directory: true, title: L('选择新会话的工作目录', 'Select working directory for new session') }) ?? []
       if (!directory) return false
       ctx.layout.draft({ server: 'sidecar', directory, prompt: text })
       return true
     }
     if (ctx.sessions.current()?.key !== session.key || !composer?.quotable()) {
-      throw new Error('当前会话不可写入：请切回原会话或退出终端命令模式')
+      throw new Error(L('当前会话不可写入：请切回原会话或退出终端命令模式', 'Current session is not writable: switch back to the session or exit shell mode'))
     }
     if (mode === 'send') {
       const delivery = composer.delivery()
-      if (!delivery) throw new Error('当前会话暂时不能发送，请稍后重试')
+      if (!delivery) throw new Error(L('当前会话暂时不能发送，请稍后重试', 'Session cannot send right now; please try again shortly'))
       await session.server.client.session.prompt({
         sessionID: session.id,
         text,
@@ -100,9 +101,12 @@ function Workbench(props) {
       largeWindow: props.largeWindow,
       onToggleSize: props.onToggleSize,
       standalone: !session,
-      ...!session ? { fillLabel: '新建会话草稿', fillTitle: '选择工作目录，将提示词填入新的会话草稿' } : {},
+      ...!session ? {
+        fillLabel: L('新建会话草稿', 'New session draft'),
+        fillTitle: L('选择工作目录，将提示词填入新的会话草稿', 'Pick a working directory and insert this prompt into a new session draft'),
+      } : {},
       canSend,
-      sendTitle: '只发送这段提示词；输入框原有内容和附件保留在草稿中',
+      sendTitle: L('只发送这段提示词；输入框原有内容和附件保留在草稿中', 'Send only this prompt; existing composer draft and attachments stay intact'),
       copyText,
       getModel,
       onDeliver,
@@ -140,6 +144,12 @@ export default Plugin.define({
     ctx.add(Style, `${css}\n${layoutCSS}`)
     const [activeDialog, setActiveDialog] = createSignal(false)
     const [largeWindow, setLargeWindow] = createSignal(true)
+    const [locale, setLocaleSignal] = createSignal(getLocale())
+    const offLocale = subscribeLocale(() => setLocaleSignal(getLocale()))
+    const tTitle = () => {
+      locale()
+      return titleText()
+    }
 
     const open = () => {
       if (activeDialog()) return
@@ -155,7 +165,7 @@ export default Plugin.define({
           }, { otherwise: dialog.close })
         }
         return (
-          <ctx.ui.Dialog title={TITLE} size={largeWindow() ? 'x-large' : 'large'}>
+          <ctx.ui.Dialog title={tTitle()} size={largeWindow() ? 'x-large' : 'large'}>
             <Workbench
               ctx={ctx}
               layout="mmp-dialog"
@@ -173,10 +183,9 @@ export default Plugin.define({
       })
     }
 
-    const tab = { id: TAB, title: TITLE, closable: 'compact', fallback: true }
     ctx.add(Command, {
       id: 'open',
-      title: `打开${TITLE}`,
+      title: L('打开提示导图', 'Open Mindmap Prompt'),
       keywords: 'mindmap matrix prompt 导图 矩阵',
       section: 'prompt',
       slash: { name: 'mindmap' },
@@ -187,14 +196,16 @@ export default Plugin.define({
     ctx.add(ComposerPill, {
       id: TAB,
       show: ({ session, screen }) => isLocal(session) && screen.composer.quotable()
-        ? { label: '提示导图', icon: 'file-tree', title: TITLE, run: open }
+        ? { label: tTitle(), icon: 'file-tree', title: tTitle(), run: open }
         : undefined,
     })
     ctx.add(Panel, {
       id: TAB,
       region: 'side',
       width: 710,
-      list: ({ session, open }) => isLocal(session) && open.includes(TAB) ? [tab] : [],
+      list: ({ session, open }) => isLocal(session) && open.includes(TAB)
+        ? [{ id: TAB, title: tTitle(), closable: 'compact', fallback: true }]
+        : [],
       render: props => (
         <Show when={!activeDialog() && isLocal(props.session)}>
           <Workbench ctx={ctx} layout="mmp-panel" session={props.session} />
@@ -208,7 +219,7 @@ export default Plugin.define({
       return {
         menu: 'session.panel',
         id: TAB,
-        title: TITLE,
+        title: tTitle(),
         icon: 'file-tree',
         opened: ctx.layout.state(key, session) !== 'closed',
         run: () => ctx.layout.open(key, session, { tab: 'select' }),
@@ -216,7 +227,7 @@ export default Plugin.define({
     })
     ctx.add(SettingsPage, {
       id: TAB,
-      title: TITLE,
+      title: titleText(),
       icon: 'file-tree',
       render: () => <ReactView ctx={ctx} layout="mmp-settings" component={EditorSettingsPage} values={() => ({})} />,
     })
@@ -229,6 +240,9 @@ export default Plugin.define({
       }))
     })
 
-    return disposePersistence
+    return () => {
+      offLocale()
+      disposePersistence()
+    }
   },
 })

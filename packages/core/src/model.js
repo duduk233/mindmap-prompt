@@ -40,9 +40,16 @@
  * }} HistoryEntry
  */
 import { badRequest } from './error.js'
+import { isEnglish } from './i18n.js'
 
-/** Value used by the 「交给 AI 决定」 shortcut. */
+/** Value used by the 「交给 AI 决定」 / "Let AI decide" shortcut. */
 export const AI_DECIDES = '（由 AI 决定）'
+export const AI_DECIDES_EN = '(Let AI decide)'
+
+/** @param {unknown} [locale] */
+export function getAiDecides(locale) {
+  return isEnglish(locale) ? AI_DECIDES_EN : AI_DECIDES
+}
 
 /** Safe identifier pattern shared by templates and history entries. */
 export const SAFE_ID = /^[A-Za-z0-9_-]{1,80}$/
@@ -52,6 +59,12 @@ export const MAX_MATRIX_ROWS = 60
 export const MAX_MATRIX_CELL_OPTIONS = 12
 export const MAX_PROMPT_DOC = 60000
 export const DEFAULT_ROW_HEADER = '项'
+export const DEFAULT_ROW_HEADER_EN = 'Item'
+
+/** @param {unknown} [locale] */
+export function getDefaultRowHeader(locale) {
+  return isEnglish(locale) ? DEFAULT_ROW_HEADER_EN : DEFAULT_ROW_HEADER
+}
 
 const OUTPUT_SOURCES = new Set(['map', 'table', 'both'])
 
@@ -201,16 +214,18 @@ export function countNodes(nodes) {
 /**
  * Short human summary of a template's structure (used in QuickLibrary and Settings).
  * @param {any} tpl
+ * @param {unknown} [locale]
  * @returns {string}
  */
-export function describeTemplate(tpl) {
+export function describeTemplate(tpl, locale) {
   if (!tpl) return ''
+  const en = isEnglish(locale)
   const parts = []
   const n = countNodes(tpl.nodes)
-  if (n > 0) parts.push(`导图 ${n} 节点`)
+  if (n > 0) parts.push(en ? `Map ${n} ${n === 1 ? 'node' : 'nodes'}` : `导图 ${n} 节点`)
   const rows = tpl.matrix?.rows?.length || 0
   const cols = tpl.matrix?.columns?.length || 0
-  if (rows > 0 || cols > 0) parts.push(`矩阵 ${rows}×${cols}`)
+  if (rows > 0 || cols > 0) parts.push(en ? `Matrix ${rows}×${cols}` : `矩阵 ${rows}×${cols}`)
   return parts.join(' · ')
 }
 

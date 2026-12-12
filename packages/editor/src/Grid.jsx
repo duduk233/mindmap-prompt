@@ -8,6 +8,7 @@ import { matrixProgress } from '@mindmap-prompt/core/model.js'
 import { matrixRangeToHtml, matrixRangeToTsv, normalizeRange } from '@mindmap-prompt/core/matrix-exchange.js'
 import { copyRichText, copyWithFlash } from './clipboard.js'
 import { AutoTextarea, Icon } from './common.jsx'
+import { useT } from './i18n.js'
 import { isEditableTarget } from './uiPrimitives.js'
 
 /**
@@ -20,6 +21,7 @@ import { isEditableTarget } from './uiPrimitives.js'
  * }} props
  */
 export function Grid({ matrix, mctl, busy, copyText, flash }) {
+  const t = useT()
   const [sel, setSel] = useState(null) // { anchor: { r, c }, focus: { r, c } }
   const dragSelRef = useRef(null)
   const wrapRef = useRef(null)
@@ -82,19 +84,19 @@ export function Grid({ matrix, mctl, busy, copyText, flash }) {
       <div className="mmp-matrix-empty" tabIndex={-1} onPaste={handlePaste}>
         <div className="mmp-table-ghost" aria-hidden="true">
           <div className="mmp-table-ghost-row is-head">
-            <span>对象 / 状态</span>
-            <span>视觉质感</span>
-            <span>交互动效</span>
-            <span>反馈提示</span>
+            <span>{t('对象 / 状态', 'Item / State')}</span>
+            <span>{t('视觉质感', 'Surface')}</span>
+            <span>{t('交互动效', 'Motion')}</span>
+            <span>{t('反馈提示', 'Feedback')}</span>
           </div>
           <div className="mmp-table-ghost-row">
-            <span>开局</span>
+            <span>{t('开局', 'Start')}</span>
             <i />
             <i />
             <i />
           </div>
           <div className="mmp-table-ghost-row">
-            <span>完成</span>
+            <span>{t('完成', 'Done')}</span>
             <i />
             <i />
             <i />
@@ -133,7 +135,7 @@ export function Grid({ matrix, mctl, busy, copyText, flash }) {
     const cCount = norm.c2 - norm.c1 + 1
     return copyWithFlash(
       () => copyRichText(matrixRangeToTsv(matrix, norm), matrixRangeToHtml(matrix, norm), copyText),
-      `已复制 ${rCount}×${cCount} 格内容`,
+      t(`已复制 ${rCount}×${cCount} 格内容`, `Copied ${rCount}×${cCount} cells`),
       flash,
     )
   }
@@ -152,7 +154,7 @@ export function Grid({ matrix, mctl, busy, copyText, flash }) {
     event.preventDefault()
     const rCount = range.r2 - range.r1 + 1
     const cCount = range.c2 - range.c1 + 1
-    flash?.(`已复制 ${rCount}×${cCount} 格内容`)
+    flash?.(t(`已复制 ${rCount}×${cCount} 格内容`, `Copied ${rCount}×${cCount} cells`))
   }
 
   const onWrapKeyDown = event => {
@@ -213,9 +215,9 @@ export function Grid({ matrix, mctl, busy, copyText, flash }) {
                   data-matrix-head=""
                   className="mmp-matrix-head-input"
                   value={matrix.rowHeader}
-                  placeholder="行"
-                  title="行表头（这些行是什么）"
-                  aria-label="行表头"
+                  placeholder={t('行', 'Row')}
+                  title={t('行表头（这些行是什么）', 'Row header (what each row represents)')}
+                  aria-label={t('行表头', 'Row header')}
                   onChange={event => mctl.setHeader(event.target.value)}
                 />
               </th>
@@ -228,17 +230,17 @@ export function Grid({ matrix, mctl, busy, copyText, flash }) {
                         data-matrix-head=""
                         className="mmp-matrix-head-input"
                         value={c.label}
-                        placeholder="列名"
-                        title={c.question || '列名'}
-                        aria-label={`列名 ${c.label || ''}`.trim()}
+                        placeholder={t('列名', 'Column')}
+                        title={c.question || t('列名', 'Column name')}
+                        aria-label={`${t('列名', 'Column')} ${c.label || ''}`.trim()}
                         onChange={event => mctl.setColumn(c.id, { label: event.target.value })}
                       />
                       <button
                         type="button"
                         tabIndex={-1}
                         className="mmp-x"
-                        title="删除这一列"
-                        aria-label={`删除列「${c.label || '未命名'}」`}
+                        title={t('删除这一列', 'Delete column')}
+                        aria-label={t(`删除列「${c.label || '未命名'}」`, `Delete column "${c.label || 'Untitled'}"`)}
                         onClick={() => mctl.removeColumn(c.id)}
                       >×</button>
                     </div>
@@ -247,7 +249,7 @@ export function Grid({ matrix, mctl, busy, copyText, flash }) {
                 )
               })}
               <th className="mmp-matrix-add">
-                <button type="button" className="mmp-btn mmp-btn-icon" title="添加一列" aria-label="添加一列" onClick={mctl.addColumn}>
+                <button type="button" className="mmp-btn mmp-btn-icon" title={t('添加一列', 'Add column')} aria-label={t('添加一列', 'Add column')} onClick={mctl.addColumn}>
                   <Icon name="plus" size={14} />
                 </button>
               </th>
@@ -264,16 +266,16 @@ export function Grid({ matrix, mctl, busy, copyText, flash }) {
                         data-matrix-head=""
                         className="mmp-matrix-head-input"
                         value={r.label}
-                        placeholder="未命名"
-                        aria-label={`行名 ${r.label || ''}`.trim()}
+                        placeholder={t('未命名', 'Untitled')}
+                        aria-label={`${t('行名', 'Row')} ${r.label || ''}`.trim()}
                         onChange={event => mctl.setRow(r.id, event.target.value)}
                       />
                       <button
                         type="button"
                         tabIndex={-1}
                         className="mmp-x"
-                        title="删除这一行"
-                        aria-label={`删除行「${r.label || '未命名'}」`}
+                        title={t('删除这一行', 'Delete row')}
+                        aria-label={t(`删除行「${r.label || '未命名'}」`, `Delete row "${r.label || 'Untitled'}"`)}
                         onClick={() => mctl.removeRow(r.id)}
                       >×</button>
                     </div>
@@ -302,7 +304,7 @@ export function Grid({ matrix, mctl, busy, copyText, flash }) {
                           else cellRefs.current.delete(key)
                         }}
                         className={classes}
-                        title={isDraft ? 'AI 草稿：还没写进提示词，改一下或采用后才算你的内容' : undefined}
+                        title={isDraft ? t('AI 草稿：还没写进提示词，改一下或采用后才算你的内容', 'AI draft: excluded from prompt until edited or accepted') : undefined}
                         onPointerDown={event => {
                           if (event.button !== 0) return
                           if (event.shiftKey && sel) {
@@ -338,8 +340,8 @@ export function Grid({ matrix, mctl, busy, copyText, flash }) {
                         <AutoTextarea
                           className="mmp-matrix-input"
                           value={r.cells[c.id] || ''}
-                          ariaLabel={`${r.label || '未命名行'} × ${c.label || '未命名列'}`}
-                          placeholder={isAnchor ? '输入内容…' : ''}
+                          ariaLabel={`${r.label || t('未命名行', 'Untitled row')} × ${c.label || t('未命名列', 'Untitled column')}`}
+                          placeholder={isAnchor ? t('输入内容…', 'Type value…') : ''}
                           onFocus={() => {
                             if (dragSelRef.current) return
                             setSel({ anchor: { r: rIdx, c: cIdx }, focus: { r: rIdx, c: cIdx } })
@@ -424,72 +426,72 @@ export function Grid({ matrix, mctl, busy, copyText, flash }) {
           type="button"
           className="mmp-btn mmp-btn-primary"
           disabled={generating || busy.has(mctl.FILL_KEY) || stats.filled + mctl.drafts >= stats.total}
-          title="AI 一次性给所有空白格写一版草稿，同一列写法一致；不会改动已填的格子"
+          title={t('AI 一次性给所有空白格写一版草稿，同一列写法一致；不会改动已填的格子', 'Draft all empty cells consistently per column without touching filled cells')}
           onClick={mctl.fill}
         >
           {busy.has(mctl.FILL_KEY) ? <span className="mmp-spinner" /> : <Icon name="spark" size={14} />}
-          <span>{busy.has(mctl.FILL_KEY) ? '填写中…' : 'AI 填写空白格'}</span>
+          <span>{busy.has(mctl.FILL_KEY) ? t('填写中…', 'Drafting…') : t('AI 填写空白格', 'AI Fill Empty Cells')}</span>
         </button>
-        <button type="button" className="mmp-btn mmp-btn-soft" onClick={mctl.addRow}><Icon name="plus" size={14} /><span>添加一行</span></button>
-        <button type="button" className="mmp-btn mmp-btn-soft" disabled={generating || busy.has(mctl.MORE_KEY)} onClick={() => mctl.more('rows')}><Icon name="spark" size={14} /><span>AI 补充行</span></button>
-        <button type="button" className="mmp-btn mmp-btn-soft" disabled={generating || busy.has(mctl.MORE_KEY)} onClick={() => mctl.more('columns')}><Icon name="spark" size={14} /><span>AI 补充列</span></button>
+        <button type="button" className="mmp-btn mmp-btn-soft" onClick={mctl.addRow}><Icon name="plus" size={14} /><span>{t('添加一行', 'Add row')}</span></button>
+        <button type="button" className="mmp-btn mmp-btn-soft" disabled={generating || busy.has(mctl.MORE_KEY)} onClick={() => mctl.more('rows')}><Icon name="spark" size={14} /><span>{t('AI 补充行', 'AI Add Rows')}</span></button>
+        <button type="button" className="mmp-btn mmp-btn-soft" disabled={generating || busy.has(mctl.MORE_KEY)} onClick={() => mctl.more('columns')}><Icon name="spark" size={14} /><span>{t('AI 补充列', 'AI Add Columns')}</span></button>
       </div>
       {mctl.drafts ? (
         <div className="mmp-matrix-drafts" role="status">
           <span className="mmp-ai-badge" aria-hidden="true">AI</span>
-          <span>{mctl.drafts} 格 AI 草稿，采用后生效</span>
+          <span>{t(`${mctl.drafts} 格 AI 草稿，采用后生效`, `${mctl.drafts} AI draft cell${mctl.drafts === 1 ? '' : 's'} — accept to include in prompt`)}</span>
           <span className="mmp-grow" />
-          <button type="button" className="mmp-btn mmp-btn-soft" onClick={mctl.acceptDrafts}><Icon name="check" size={14} /><span>全部采用</span></button>
-          <button type="button" className="mmp-btn" onClick={mctl.clearDrafts}>全部清除</button>
+          <button type="button" className="mmp-btn mmp-btn-soft" onClick={mctl.acceptDrafts}><Icon name="check" size={14} /><span>{t('全部采用', 'Accept all')}</span></button>
+          <button type="button" className="mmp-btn" onClick={mctl.clearDrafts}>{t('全部清除', 'Clear all')}</button>
         </div>
       ) : null}
       {isMulti && range ? (
-        <div className="mmp-matrix-pick mmp-matrix-range-bar" role="toolbar" aria-label="表格选区操作">
+        <div className="mmp-matrix-pick mmp-matrix-range-bar" role="toolbar" aria-label={t('表格选区操作', 'Range selection actions')}>
           <div className="mmp-matrix-pick-head">
-            <span>已选 <b>{range.r2 - range.r1 + 1} × {range.c2 - range.c1 + 1}</b> 格</span>
-            <span className="mmp-muted">支持直接 ⌘C 复制或 ⌘V 粘贴整块</span>
+            <span>{t('已选 ', 'Selected ')}<b>{range.r2 - range.r1 + 1} × {range.c2 - range.c1 + 1}</b>{t(' 格', ' cells')}</span>
+            <span className="mmp-muted">{t('支持直接 ⌘C 复制或 ⌘V 粘贴整块', '⌘C to copy or ⌘V to paste range')}</span>
             <span className="mmp-grow" />
             <button type="button" className="mmp-btn mmp-btn-primary" onClick={() => copyRange(range)}>
-              <Icon name="copy" size={13} /><span>复制选区</span><kbd className="mmp-kbd mmp-btn-kbd">⌘C</kbd>
+              <Icon name="copy" size={13} /><span>{t('复制选区', 'Copy range')}</span><kbd className="mmp-kbd mmp-btn-kbd">⌘C</kbd>
             </button>
             {mctl.clearRange ? (
               <button type="button" className="mmp-btn mmp-btn-soft" onClick={() => mctl.clearRange(range)}>
-                <Icon name="trash" size={13} /><span>清空选区</span>
+                <Icon name="trash" size={13} /><span>{t('清空选区', 'Clear range')}</span>
               </button>
             ) : null}
-            <button type="button" className="mmp-x" title="取消选区" aria-label="取消选区" onClick={() => setSel(null)}>×</button>
+            <button type="button" className="mmp-x" title={t('取消选区', 'Clear selection')} aria-label={t('取消选区', 'Clear selection')} onClick={() => setSel(null)}>×</button>
           </div>
         </div>
       ) : row && column ? (
         <div className="mmp-matrix-pick">
           <div className="mmp-matrix-pick-head">
-            <b>{row.label || '未命名'}</b><span className="mmp-muted"> × </span><b>{column.label || '未命名'}</b>
+            <b>{row.label || t('未命名', 'Untitled')}</b><span className="mmp-muted"> × </span><b>{column.label || t('未命名', 'Untitled')}</b>
             {column.question ? <span className="mmp-muted">　{column.question}</span> : null}
             <span className="mmp-grow" />
             {row.drafts?.[column.id] && current.trim() ? (
-              <button type="button" className="mmp-btn mmp-btn-soft" title="把这一格的 AI 草稿写进提示词" onClick={() => mctl.acceptCell(row.id, column.id)}>
-                <Icon name="check" size={14} /><span>采用这格</span>
+              <button type="button" className="mmp-btn mmp-btn-soft" title={t('把这一格的 AI 草稿写进提示词', 'Accept this AI draft cell into the prompt')} onClick={() => mctl.acceptCell(row.id, column.id)}>
+                <Icon name="check" size={14} /><span>{t('采用这格', 'Accept cell')}</span>
               </button>
             ) : null}
             <button
               type="button"
               className={`mmp-btn mmp-btn-soft${current.trim() === '—' ? ' is-active' : ''}`}
-              title="明确标为「—（不适用）」，避免留空时被 AI 当成待补全项"
+              title={t('明确标为「—（不适用）」，避免留空时被 AI 当成待补全项', 'Mark as "—" (N/A) so AI does not treat it as a blank to fill')}
               onClick={() => mctl.setCell(row.id, column.id, current.trim() === '—' ? '' : '—')}
             >
-              <span>不适用 (—)</span>
+              <span>{t('不适用 (—)', 'N/A (—)')}</span>
             </button>
             <button type="button" className="mmp-btn mmp-btn-soft" disabled={busy.has(cellKey)} onClick={() => mctl.cellAi(row.id, column.id)}>
               {busy.has(cellKey) ? <span className="mmp-spinner" /> : <Icon name="spark" size={14} />}
-              <span>{options.length ? '换一批候选' : 'AI 给候选'}</span>
+              <span>{options.length ? t('换一批候选', 'More options') : t('AI 给候选', 'Suggest options')}</span>
             </button>
-            <button type="button" className="mmp-x" title="收起" aria-label="收起单元格候选面板" onClick={() => setSel(null)}>×</button>
+            <button type="button" className="mmp-x" title={t('收起', 'Close')} aria-label={t('收起单元格候选面板', 'Close cell panel')} onClick={() => setSel(null)}>×</button>
           </div>
           {options.length ? (
             <div className="mmp-chips">
               {options.map(option => (
                 <span key={option} className={`mmp-chip${current.trim() === option ? ' is-on' : ''}`}>
-                  <button type="button" className="mmp-chip-text" title="填入这一格（再点一次清空）" onClick={() => mctl.setCell(row.id, column.id, current.trim() === option ? '' : option)}>
+                  <button type="button" className="mmp-chip-text" title={t('填入这一格（再点一次清空）', 'Fill cell (click again to clear)')} onClick={() => mctl.setCell(row.id, column.id, current.trim() === option ? '' : option)}>
                     {option}
                   </button>
                 </span>

@@ -4,11 +4,12 @@
  */
 import { Icon } from './common.jsx'
 import { ROOT_ID } from './constants.js'
+import { useT } from './i18n.js'
 import { clampZoom } from './mindmapLayout.js'
 import { Fragment, h, useEffect, useLayoutEffect, useRef, useState } from './react.js'
 import { rovingKeyDown, useDismissableLayer } from './uiPrimitives.js'
 
-const SHORTCUTS = [
+const SHORTCUTS_ZH = [
   ['空白处拖动 / ⌘点击', '框选 / 多选节点'],
   ['⌥拖动 / 中键拖动', '平移画布'],
   ['⌘A', '全选节点'],
@@ -26,26 +27,45 @@ const SHORTCUTS = [
   ['⌘+ / ⌘− / ⌘0', '缩放 / 重置画布'],
 ]
 
+const SHORTCUTS_EN = [
+  ['Drag blank / ⌘Click', 'Marquee / multi-select'],
+  ['⌥Drag / Middle drag', 'Pan canvas'],
+  ['⌘A', 'Select all nodes'],
+  ['Tab', 'Add child node'],
+  ['Enter', 'Add sibling / commit edit'],
+  ['⇧↩', 'New line while editing'],
+  ['⌘↩', 'AI expand / drill down'],
+  ['1–9', 'Toggle candidate options'],
+  ['Space', 'Edit node text'],
+  ['⌘/', 'Collapse / expand branch'],
+  ['⌘D', 'Duplicate sibling'],
+  ['⌘X / ⌘C / ⌘V', 'Cut / copy / paste outline'],
+  ['⌫', 'Delete node'],
+  ['⌘Z / ⇧⌘Z', 'Undo / redo'],
+  ['⌘+ / ⌘− / ⌘0', 'Zoom / reset view'],
+]
+
 export function MindMapSelectionBar({ selectedCount, hasNonRoot, onCopy, onDelete, onClear }) {
+  const t = useT()
   return (
-    <div className="mmp-sel-bar" role="toolbar" aria-label="已选节点操作">
-      <span className="mmp-sel-count">已选 <b>{selectedCount}</b> 个节点</span>
-      <button type="button" className="mmp-btn mmp-btn-primary mmp-sel-btn" onClick={onCopy} title="复制选中节点（⌘C）">
+    <div className="mmp-sel-bar" role="toolbar" aria-label={t('已选节点操作', 'Selected node actions')}>
+      <span className="mmp-sel-count">{t(<Fragment>已选 <b>{selectedCount}</b> 个节点</Fragment>, <Fragment><b>{selectedCount}</b> selected</Fragment>)}</span>
+      <button type="button" className="mmp-btn mmp-btn-primary mmp-sel-btn" onClick={onCopy} title={t('复制选中节点（⌘C）', 'Copy selected nodes (⌘C)')}>
         <Icon name="copy" size={13} />
-        <span>复制</span>
+        <span>{t('复制', 'Copy')}</span>
         <kbd className="mmp-kbd mmp-btn-kbd">⌘C</kbd>
       </button>
       {hasNonRoot ? (
-        <button type="button" className="mmp-btn mmp-btn-soft mmp-sel-btn" onClick={onDelete} title="删除选中节点（⌫）">
+        <button type="button" className="mmp-btn mmp-btn-soft mmp-sel-btn" onClick={onDelete} title={t('删除选中节点（⌫）', 'Delete selected nodes (⌫)')}>
           <Icon name="trash" size={13} />
-          <span>删除</span>
+          <span>{t('删除', 'Delete')}</span>
         </button>
       ) : null}
       <button
         type="button"
         className="mmp-x"
-        title="取消多选（Esc）"
-        aria-label="取消多选"
+        title={t('取消多选（Esc）', 'Clear selection (Esc)')}
+        aria-label={t('取消多选', 'Clear selection')}
         onClick={onClear}
       >×</button>
     </div>
@@ -56,6 +76,7 @@ export function MindMapContextMenu({
   menu, setMenu, canvasRef, menuNode, selectedCount, nonRootCount,
   ctl, onStartInsert, onStartEdit, onEditQuestion, onCopy, onDelete, onClearSelection,
 }) {
+  const t = useT()
   const menuRef = useRef(null)
 
   useDismissableLayer({
@@ -97,50 +118,50 @@ export function MindMapContextMenu({
       {menu.multi ? (
         <Fragment>
           <button type="button" role="menuitem" onClick={() => { setMenu(null); onCopy() }}>
-            <span>复制已选 {selectedCount} 个节点</span><kbd>⌘C</kbd>
+            <span>{t(`复制已选 ${selectedCount} 个节点`, `Copy ${selectedCount} selected`)}</span><kbd>⌘C</kbd>
           </button>
           {nonRootCount ? (
             <button type="button" role="menuitem" className="is-danger" onClick={() => { setMenu(null); onDelete() }}>
-              <span>删除已选 {nonRootCount} 个节点</span><kbd>⌫</kbd>
+              <span>{t(`删除已选 ${nonRootCount} 个节点`, `Delete ${nonRootCount} selected`)}</span><kbd>⌫</kbd>
             </button>
           ) : null}
           <div className="mmp-menu-sep" />
           <button type="button" role="menuitem" onClick={() => { setMenu(null); onClearSelection() }}>
-            <span>取消多选</span><kbd>Esc</kbd>
+            <span>{t('取消多选', 'Clear selection')}</span><kbd>Esc</kbd>
           </button>
         </Fragment>
       ) : (
         <Fragment>
           <button type="button" role="menuitem" onClick={() => onStartInsert(menu.id === ROOT_ID ? null : menu.id)}>
-            <span>添加子节点</span><kbd>Tab</kbd>
+            <span>{t('添加子节点', 'Add child')}</span><kbd>Tab</kbd>
           </button>
           {menuNode ? (
             <button type="button" role="menuitem" onClick={() => onStartInsert(menuNode.id, true)}>
-              <span>添加同级节点</span><kbd>Enter</kbd>
+              <span>{t('添加同级节点', 'Add sibling')}</span><kbd>Enter</kbd>
             </button>
           ) : null}
           <button type="button" role="menuitem" onClick={() => onStartEdit(menu.id)}>
-            <span>编辑文字</span><kbd>Space</kbd>
+            <span>{t('编辑文字', 'Edit text')}</span><kbd>Space</kbd>
           </button>
           {menuNode ? (
             <button type="button" role="menuitem" onClick={() => { setMenu(null); onEditQuestion(menuNode.id) }}>
-              <span>{menuNode.question ? '编辑引导问句' : '添加引导问句'}</span>
+              <span>{menuNode.question ? t('编辑引导问句', 'Edit guiding question') : t('添加引导问句', 'Add guiding question')}</span>
             </button>
           ) : null}
           <button type="button" role="menuitem" onClick={() => { setMenu(null); ctl.ai(menu.id === ROOT_ID ? null : menu.id, 'children') }}>
-            <span>{menu.id === ROOT_ID ? 'AI 展开导图' : 'AI 往下问'}</span><kbd>⌘↩</kbd>
+            <span>{menu.id === ROOT_ID ? t('AI 展开导图', 'AI expand map') : t('AI 往下问', 'AI expand branch')}</span><kbd>⌘↩</kbd>
           </button>
           <button type="button" role="menuitem" onClick={() => { setMenu(null); onCopy() }}>
-            <span>复制{menuNode ? '分支' : '全部'}</span><kbd>⌘C</kbd>
+            <span>{menuNode ? t('复制分支', 'Copy branch') : t('复制全部', 'Copy all')}</span><kbd>⌘C</kbd>
           </button>
           {menuNode ? (
             <Fragment>
               <div className="mmp-menu-sep" />
               <button type="button" role="menuitem" onClick={() => { setMenu(null); ctl.patch(menuNode.id, { enabled: !menuNode.enabled }) }}>
-                <span>{menuNode.enabled ? '从提示词中忽略' : '恢复写进提示词'}</span>
+                <span>{menuNode.enabled ? t('从提示词中忽略', 'Exclude from prompt') : t('恢复写进提示词', 'Include in prompt')}</span>
               </button>
               <button type="button" role="menuitem" className="is-danger" onClick={() => { setMenu(null); onDelete([menuNode.id]) }}>
-                <span>删除整支</span><kbd>⌫</kbd>
+                <span>{t('删除整支', 'Delete branch')}</span><kbd>⌫</kbd>
               </button>
             </Fragment>
           ) : null}
@@ -151,34 +172,36 @@ export function MindMapContextMenu({
 }
 
 export function MindMapZoomDock({ zoom, setZoom, onFit, anyBranches, anyExpanded, onToggleAllCollapsed }) {
+  const t = useT()
   const [showHelp, setShowHelp] = useState(false)
   const helpRef = useRef(null)
   useDismissableLayer({ open: showHelp, refs: helpRef, onClose: () => setShowHelp(false) })
+  const shortcuts = t(SHORTCUTS_ZH, SHORTCUTS_EN)
 
   return (
     <div className="mmp-zoom" ref={helpRef}>
-      <button type="button" className="mmp-btn mmp-btn-icon mmp-zoom-step" title="缩小" aria-label="缩小画布" onClick={() => setZoom(z => clampZoom(z - 0.1))}>−</button>
-      <button type="button" className="mmp-zoom-val" title="重置为 100%" onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
-      <button type="button" className="mmp-btn mmp-btn-icon mmp-zoom-step" title="放大" aria-label="放大画布" onClick={() => setZoom(z => clampZoom(z + 0.1))}>+</button>
-      <button type="button" className="mmp-btn mmp-btn-icon" title="适应窗口" aria-label="适应窗口大小" onClick={onFit}><Icon name="fit" size={14} /></button>
+      <button type="button" className="mmp-btn mmp-btn-icon mmp-zoom-step" title={t('缩小', 'Zoom out')} aria-label={t('缩小画布', 'Zoom out')} onClick={() => setZoom(z => clampZoom(z - 0.1))}>−</button>
+      <button type="button" className="mmp-zoom-val" title={t('重置为 100%', 'Reset to 100%')} onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
+      <button type="button" className="mmp-btn mmp-btn-icon mmp-zoom-step" title={t('放大', 'Zoom in')} aria-label={t('放大画布', 'Zoom in')} onClick={() => setZoom(z => clampZoom(z + 0.1))}>+</button>
+      <button type="button" className="mmp-btn mmp-btn-icon" title={t('适应窗口', 'Fit to view')} aria-label={t('适应窗口大小', 'Fit to view')} onClick={onFit}><Icon name="fit" size={14} /></button>
       {anyBranches ? (
         <button
           type="button"
           className="mmp-btn mmp-btn-icon"
-          title={anyExpanded ? '折叠全部分支' : '展开全部分支'}
-          aria-label={anyExpanded ? '折叠全部分支' : '展开全部分支'}
+          title={anyExpanded ? t('折叠全部分支', 'Collapse all branches') : t('展开全部分支', 'Expand all branches')}
+          aria-label={anyExpanded ? t('折叠全部分支', 'Collapse all branches') : t('展开全部分支', 'Expand all branches')}
           onClick={onToggleAllCollapsed}
         >
           <Icon name={anyExpanded ? 'minimize' : 'maximize'} size={13} />
         </button>
       ) : null}
       <span className="mmp-actions-sep" />
-      <button type="button" className={`mmp-btn mmp-btn-icon${showHelp ? ' is-active' : ''}`} title="快捷键" aria-label="查看导图快捷键" aria-expanded={showHelp} onClick={() => setShowHelp(v => !v)}><Icon name="help" size={14} /></button>
+      <button type="button" className={`mmp-btn mmp-btn-icon${showHelp ? ' is-active' : ''}`} title={t('快捷键', 'Shortcuts')} aria-label={t('查看导图快捷键', 'View shortcuts')} aria-expanded={showHelp} onClick={() => setShowHelp(v => !v)}><Icon name="help" size={14} /></button>
       {showHelp ? (
-        <div className="mmp-help-pop" role="dialog" aria-label="快捷键说明" data-mmp-overlay="true">
-          <div className="mmp-help-title">导图快捷键</div>
+        <div className="mmp-help-pop" role="dialog" aria-label={t('快捷键说明', 'Keyboard shortcuts')} data-mmp-overlay="true">
+          <div className="mmp-help-title">{t('导图快捷键', 'Mind Map Shortcuts')}</div>
           <div className="mmp-help-grid">
-            {SHORTCUTS.map(([key, desc]) => (
+            {shortcuts.map(([key, desc]) => (
               <div key={key} className="mmp-help-row">
                 <kbd className="mmp-kbd">{key}</kbd>
                 <span>{desc}</span>

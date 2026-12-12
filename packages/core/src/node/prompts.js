@@ -5,7 +5,7 @@
  */
 import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import { DEFAULT_PROMPTS, PROMPT_INFO, PROMPT_NAMES } from '../prompts.js'
+import { DEFAULT_PROMPTS, DEFAULT_PROMPTS_EN, PROMPT_NAMES, getDefaultPrompts, getPromptInfo } from '../prompts.js'
 import { badRequest } from '../error.js'
 import { createWriteQueue, writeAtomic } from './fs.js'
 
@@ -20,49 +20,55 @@ export function createPromptStore(dir) {
     if (!VALID_NAMES.has(name)) throw badRequest(`未知的提示词模板：${String(name)}`)
     return name
   }
-  const read = async name => {
+  const read = async (name, locale) => {
+    const defaults = getDefaultPrompts(locale)
     try {
       const text = await readFile(file(name), 'utf8')
-      return text.trim() ? { content: text, custom: true } : { content: DEFAULT_PROMPTS[name], custom: false }
+      return text.trim() ? { content: text, custom: true } : { content: defaults[name], custom: false }
     } catch (error) {
       if (error?.code !== 'ENOENT') console.warn(`[mindmap-prompt] ignoring unreadable ${file(name)}: ${error?.message || error}`)
-      return { content: DEFAULT_PROMPTS[name], custom: false }
+      return { content: defaults[name], custom: false }
     }
   }
-  const resetFile = async name => {
+  const resetFile = async (name, locale) => {
     check(name)
     await rm(file(name), { force: true })
-    return { name, ...await read(name) }
+    return { name, ...await read(name, locale) }
   }
 
   return {
     dir,
-    all() {
+    all(locale) {
       return serialize(async () => {
-        const entries = await Promise.all(PROMPT_NAMES.map(async name => [name, (await read(name)).content]))
+        const entries = await Promise.all(PROMPT_NAMES.map(async name => [name, (await read(name, locale)).content]))
         return Object.fromEntries(entries)
       })
     },
-    list() {
-      return serialize(() => Promise.all(PROMPT_INFO.map(async info => ({
+    list(locale) {
+      const defaults = getDefaultPrompts(locale)
+      const infos = getPromptInfo(locale)
+      return serialize(() => Promise.all(infos.map(async info => ({
         ...info,
-        ...await read(info.name),
-        defaultContent: DEFAULT_PROMPTS[info.name],
+        ...await read(info.name, locale),
+        defaultContent: defaults[info.name],
         path: file(info.name),
       }))))
     },
-    save(name, content) {
+    save(name, content, locale) {
       return serialize(async () => {
         check(name)
         if (typeof content !== 'string') throw badRequest('模板内容必须是文本')
         if (content.length > MAX) throw badRequest(`模板太长（超过 ${MAX} 字）`)
-        if (!content.trim() || content.trim() === DEFAULT_PROMPTS[name].trim()) return resetFile(name)
+        const trimmed = content.trim()
+        if (!trimmed || trimmed === DEFAULT_PROMPTS[name].trim() || trimmed === DEFAULT_PROMPTS_EN[name].trim()) {
+          return resetFile(name, locale)
+        }
         await writeAtomic(file(name), content)
-        return { name, ...await read(name) }
+        return { name, ...await read(name, locale) }
       })
     },
-    reset(name) {
-      return serialize(() => resetFile(name))
+    reset(name, locale) {
+      return serialize(() => resetFile(name, locale))
     },
   }
 }

@@ -39,7 +39,7 @@ export function createHandlers(ctx, config, publishStart) {
   })
 
   async function generate(action, body, signal) {
-    const { parsed, route, prompts } = await prepareGeneration(workspace, action, body, {
+    const { parsed, route, prompts, locale } = await prepareGeneration(workspace, action, body, {
       requireSession: true,
       resolveRoute: (_sid, base) => base ?? resolveFallbackRoute(ctx, signal),
       signal,
@@ -60,6 +60,7 @@ export function createHandlers(ctx, config, publishStart) {
       route,
       signal,
       prompts,
+      locale,
       onStart: reportStart,
     })
   }

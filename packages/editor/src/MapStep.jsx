@@ -7,27 +7,28 @@ import { composeFallback, mapReady, resolveOutputSource } from '@mindmap-prompt/
 import { copyWithFlash } from './clipboard.js'
 import { Btn, ConfirmButton, Icon } from './common.jsx'
 import { Grid } from './Grid.jsx'
+import { useLocale, useT } from './i18n.js'
 import { MapTransfer } from './MapTransfer.jsx'
 import { MindMap } from './MindMap.jsx'
 import { readLocal, writeLocal } from './storage.js'
 import { isEditableTarget, rovingKeyDown } from './uiPrimitives.js'
 
-const SOURCE_OPTIONS = [
-  ['map', '提示导图'],
-  ['table', '表格'],
-  ['both', '导图 + 表格'],
-]
-
 export function OutputSourceControl({ hasMap, hasTable, value, onChange }) {
+  const t = useT()
   if (!hasMap || !hasTable) return null
+  const options = [
+    ['map', t('提示导图', 'Mind Map')],
+    ['table', t('表格', 'Table')],
+    ['both', t('导图 + 表格', 'Map + Table')],
+  ]
   return (
-    <div className="mmp-inline mmp-output-parts" role="radiogroup" aria-label="输出内容">
-      <span className="mmp-muted">输出：</span>
+    <div className="mmp-inline mmp-output-parts" role="radiogroup" aria-label={t('输出内容', 'Output source')}>
+      <span className="mmp-muted">{t('输出：', 'Output: ')}</span>
       <div
         className="mmp-seg mmp-seg-sm"
         onKeyDown={event => rovingKeyDown(event, '[role="radio"]', { orientation: 'horizontal', activateOnFocus: true })}
       >
-        {SOURCE_OPTIONS.map(([id, label]) => (
+        {options.map(([id, label]) => (
           <button
             key={id}
             type="button"
@@ -47,9 +48,13 @@ export function OutputSourceControl({ hasMap, hasTable, value, onChange }) {
 export function MapStep({
   doc, brief, outputTemplate, ctl, mctl, view, setView, selectedId, onSelect,
   canUndo, canRedo, onSaveTemplate, onRestart, onNext, onDeliver, delivering,
-  fillLabel = '填入输入框', fillTitle = '将预览内容填入输入框，不发送',
+  fillLabel, fillTitle,
   copyText, flash, starter, tableHero, topRight, contextBar,
 }) {
+  const locale = useLocale()
+  const t = useT()
+  const resolvedFillLabel = fillLabel ?? t('填入输入框', 'Insert')
+  const resolvedFillTitle = fillTitle ?? t('将预览内容填入输入框，不发送', 'Insert preview into composer without sending')
   const stats = progress(doc.nodes)
   const cells = matrixProgress(doc.matrix)
   const hasMap = mapReady(doc)
@@ -61,8 +66,13 @@ export function MapStep({
     background: brief?.background,
     outputSource,
     template: outputTemplate,
+    locale,
   })
-  const scope = outputSource === 'both' ? '导图 + 表格' : outputSource === 'table' ? '表格' : hasMap ? '提示导图' : ''
+  const scope = outputSource === 'both'
+    ? t('导图 + 表格', 'Map + Table')
+    : outputSource === 'table'
+      ? t('表格', 'Table')
+      : hasMap ? t('提示导图', 'Mind Map') : ''
   const [showPreview, setShowPreviewState] = useState(() => readLocal('preview') === 'open')
   const [showTransfer, setShowTransfer] = useState(false)
   const transferBranch = showTransfer && selectedId ? findNode(doc.nodes, selectedId)?.node : undefined
@@ -70,7 +80,7 @@ export function MapStep({
     setShowPreviewState(next)
     writeLocal('preview', next ? 'open' : 'closed')
   }
-  const copy = () => copyWithFlash(() => copyText(deliverable), '已复制结构化提示词', flash)
+  const copy = () => copyWithFlash(() => copyText(deliverable), t('已复制结构化提示词', 'Copied structured prompt'), flash)
 
   const totalMap = stats.answered + stats.open
   const pct = view === 'grid'
@@ -94,31 +104,31 @@ export function MapStep({
           role="tablist"
           onKeyDown={event => rovingKeyDown(event, '[role="tab"]:not(:disabled)', { orientation: 'horizontal', activateOnFocus: true })}
         >
-          <button type="button" role="tab" aria-selected={view === 'map'} className={view === 'map' ? 'is-active' : ''} onClick={() => setView('map')} title="把关键词拆成方面和维度，逐项选答案">导图</button>
-          <button type="button" role="tab" aria-selected={view === 'grid'} className={view === 'grid' ? 'is-active' : ''} onClick={() => setView('grid')} title="对象 × 维度的矩阵表，可单独或与导图合并输出">表格</button>
+          <button type="button" role="tab" aria-selected={view === 'map'} className={view === 'map' ? 'is-active' : ''} onClick={() => setView('map')} title={t('把关键词拆成方面和维度，逐项选答案', 'Break a topic into aspects and dimensions as a mind map')}>{t('导图', 'Map')}</button>
+          <button type="button" role="tab" aria-selected={view === 'grid'} className={view === 'grid' ? 'is-active' : ''} onClick={() => setView('grid')} title={t('对象 × 维度的矩阵表，可单独或与导图合并输出', '2D matrix (items × dimensions), exportable alone or with the map')}>{t('表格', 'Matrix')}</button>
         </div>
         <span className="mmp-actions-sep" />
         <div className="mmp-icon-group">
-          <Btn icon="undo" title="撤销（⌘Z）" disabled={!canUndo} onClick={ctl.undo} />
-          <Btn icon="redo" title="重做（⇧⌘Z）" disabled={!canRedo} onClick={ctl.redo} />
+          <Btn icon="undo" title={t('撤销（⌘Z）', 'Undo (⌘Z)')} disabled={!canUndo} onClick={ctl.undo} />
+          <Btn icon="redo" title={t('重做（⇧⌘Z）', 'Redo (⇧⌘Z)')} disabled={!canRedo} onClick={ctl.redo} />
         </div>
         {(view === 'grid' ? cells.total : totalMap) > 0 ? (
           <span className="mmp-progress">
             {view === 'grid'
-              ? <Fragment>已填 <b>{cells.filled}</b> / {cells.total} 格</Fragment>
-              : <Fragment>已填 <b>{stats.answered}</b> / {totalMap}</Fragment>}
+              ? <Fragment>{t('已填 ', 'Filled ')}<b>{cells.filled}</b> / {cells.total}{t(' 格', '')}</Fragment>
+              : <Fragment>{t('已填 ', 'Done ')}<b>{stats.answered}</b> / {totalMap}</Fragment>}
             <span className="mmp-prog-bar" aria-hidden="true"><span className="mmp-prog-fill" style={{ width: `${pct}%` }} /></span>
           </span>
         ) : null}
         <span className="mmp-grow" />
         {doc.nodes.length || doc.matrix ? (
           <Fragment>
-            <Btn icon="bookmark" label="存模板" title="保存当前结构与引导问句为可复用模板" onClick={onSaveTemplate} />
+            <Btn icon="bookmark" label={t('存模板', 'Save template')} title={t('保存当前结构与引导问句为可复用模板', 'Save current structure and questions as a reusable template')} onClick={onSaveTemplate} />
             <ConfirmButton
               icon="trash"
-              label="清空"
-              title="清空画布重新开始（可撤销）"
-              confirmLabel="确认清空？"
+              label={t('清空', 'Clear')}
+              title={t('清空画布重新开始（可撤销）', 'Clear canvas and start over (undoable)')}
+              confirmLabel={t('确认清空？', 'Clear all?')}
               onConfirm={onRestart}
             />
           </Fragment>
@@ -127,8 +137,8 @@ export function MapStep({
           <div className="mmp-transfer-anchor">
             <Btn
               icon="transfer"
-              label="导入 / 导出"
-              title="导入 / 导出大纲"
+              label={t('导入 / 导出', 'Import / Export')}
+              title={t('导入 / 导出大纲', 'Import / export outline')}
               active={showTransfer}
               ariaExpanded={showTransfer}
               onClick={() => setShowTransfer(open => !open)}
@@ -140,10 +150,10 @@ export function MapStep({
         ) : null}
         <Btn
           icon="layers"
-          label="预览"
+          label={t('预览', 'Preview')}
           active={showPreview}
           ariaPressed={showPreview}
-          title={showPreview ? '收起提示词预览' : '展开提示词预览'}
+          title={showPreview ? t('收起提示词预览', 'Hide prompt preview') : t('展开提示词预览', 'Show prompt preview')}
           onClick={() => setShowPreview(!showPreview)}
         />
         {topRight ? <Fragment><span className="mmp-actions-sep" />{topRight}</Fragment> : null}
@@ -165,15 +175,15 @@ export function MapStep({
           <aside className="mmp-aside">
             <div className="mmp-preview">
               <div className="mmp-preview-head">
-                <b>提示词预览</b>
+                <b>{t('提示词预览', 'Prompt Preview')}</b>
                 <span className="mmp-grow" />
-                <Btn icon="copy" label="复制" title="复制结构化提示词" onClick={copy} />
-                <Btn icon="close" title="收起预览" onClick={() => setShowPreview(false)} />
+                <Btn icon="copy" label={t('复制', 'Copy')} title={t('复制结构化提示词', 'Copy structured prompt')} onClick={copy} />
+                <Btn icon="close" title={t('收起预览', 'Hide preview')} onClick={() => setShowPreview(false)} />
               </div>
               <OutputSourceControl hasMap={hasMap} hasTable={hasTable} value={outputSource} onChange={ctl.setOutputSource} />
               {hasTable && outputSource !== 'map' && matrixDrafts(doc.matrix) > 0
-                ? <div className="mmp-muted">未采用的 AI 草稿不会写入提示词。</div> : null}
-              <pre className="mmp-pre">{deliverable || '还没有可填入的内容。'}</pre>
+                ? <div className="mmp-muted">{t('未采用的 AI 草稿不会写入提示词。', 'Unaccepted AI draft cells are excluded from the prompt.')}</div> : null}
+              <pre className="mmp-pre">{deliverable || t('还没有可填入的内容。', 'Nothing ready to output yet.')}</pre>
             </div>
           </aside>
         ) : null}
@@ -181,12 +191,12 @@ export function MapStep({
       <footer className="mmp-foot">
         {ready ? (
           <span className="mmp-muted">
-            {`${scope}${hasMap && outputSource !== 'table' && stats.open ? ` · ${stats.open} 项待填` : ''}`}
+            {`${scope}${hasMap && outputSource !== 'table' && stats.open ? t(` · ${stats.open} 项待填`, ` · ${stats.open} open`) : ''}`}
           </span>
         ) : null}
         {view === 'map' && stats.open ? (
-          <button type="button" className="mmp-btn mmp-btn-soft mmp-next-pill" title="选中下一个还没回答的项" onClick={() => ctl.reveal(nextOpen(doc.nodes, selectedId))}>
-            <span>下一个待填</span><Icon name="arrow" size={12} />
+          <button type="button" className="mmp-btn mmp-btn-soft mmp-next-pill" title={t('选中下一个还没回答的项', 'Jump to the next open item')} onClick={() => ctl.reveal(nextOpen(doc.nodes, selectedId))}>
+            <span>{t('下一个待填', 'Next open')}</span><Icon name="arrow" size={12} />
           </button>
         ) : null}
         <OutputSourceControl hasMap={hasMap} hasTable={hasTable} value={outputSource} onChange={ctl.setOutputSource} />
@@ -194,15 +204,15 @@ export function MapStep({
         {onDeliver ? (
           <Btn
             icon="fill"
-            label={fillLabel}
+            label={resolvedFillLabel}
             kind="soft"
             disabled={delivering || !ready || !deliverable.trim()}
-            title={fillTitle}
+            title={resolvedFillTitle}
             onClick={() => onDeliver(deliverable, 'replace')}
           />
         ) : null}
         <button type="button" className="mmp-btn mmp-btn-primary mmp-btn-lg" disabled={!ready} onClick={onNext}>
-          <span>生成提示词</span><Icon name="arrow" />
+          <span>{t('生成提示词', 'Review Prompt')}</span><Icon name="arrow" />
         </button>
       </footer>
     </Fragment>

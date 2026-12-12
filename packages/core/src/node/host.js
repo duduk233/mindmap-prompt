@@ -9,6 +9,7 @@ import { isAbsolute, join, resolve } from 'node:path'
 import { MAX_FIELD } from '../ai-protocol.js'
 import { HttpError, badRequest } from '../error.js'
 import { GENERATION_OPS } from '../generation.js'
+import { isEnglish, resolveLocale } from '../i18n.js'
 import { parseModelSetting, parseSelection, parseSessionChoice, resolveBaseRoute } from '../model-route.js'
 import { createHistoryStore } from './history.js'
 import { createPromptStore } from './prompts.js'
@@ -85,10 +86,13 @@ export function resolveHostConfig(raw = {}, options) {
  * Format an AI request timeout message consistently across hosts.
  * @param {number} timeoutMs
  * @param {string} [detail]
+ * @param {unknown} [locale]
  */
-export function formatTimeoutError(timeoutMs, detail = '') {
+export function formatTimeoutError(timeoutMs, detail = '', locale) {
   const seconds = Math.round(timeoutMs / 1000)
-  return `AI 调用超时（${seconds} 秒${detail ? `，${detail}` : ''}）`
+  return isEnglish(locale)
+    ? `AI request timed out (${seconds}s${detail ? `, ${detail}` : ''})`
+    : `AI 调用超时（${seconds} 秒${detail ? `，${detail}` : ''}）`
 }
 
 /**
@@ -195,12 +199,18 @@ export function createWorkspaceHost(options) {
         return stores.templates.save(payload.template)
       case 'delete-template':
         return stores.templates.remove(payload.id)
-      case 'prompts':
-        return { dir: stores.prompts.dir, prompts: await stores.prompts.list() }
-      case 'save-prompt':
-        return stores.prompts.save(payload.name, payload.content)
-      case 'reset-prompt':
-        return stores.prompts.reset(payload.name)
+      case 'prompts': {
+        const locale = payload.locale ?? (await stores.settings.read()).language
+        return { dir: stores.prompts.dir, prompts: await stores.prompts.list(locale) }
+      }
+      case 'save-prompt': {
+        const locale = payload.locale ?? (await stores.settings.read()).language
+        return stores.prompts.save(payload.name, payload.content, locale)
+      }
+      case 'reset-prompt': {
+        const locale = payload.locale ?? (await stores.settings.read()).language
+        return stores.prompts.reset(payload.name, locale)
+      }
       case 'history':
         return stores.history.list()
       case 'save-history':
@@ -249,7 +259,8 @@ export function createWorkspaceHost(options) {
     handleAction,
     resolveRequestRoute,
     loadConversation,
-    promptsAll: () => stores.prompts.all(),
+    promptsAll: locale => stores.prompts.all(locale),
+    resolveLocale: async locale => resolveLocale(locale ?? (await stores.settings.read()).language),
   }
 }
 
@@ -283,6 +294,7 @@ export async function prepareGeneration(workspace, action, body, options = {}) {
     : baseRoute
   const conversation = await workspace.loadConversation(sessionId, payload.withContext === true, options.signal)
   if (conversation) parsed.conversation = conversation
-  const prompts = await workspace.promptsAll()
-  return { action, op, parsed, sessionId, route, conversation, prompts }
+  const locale = await workspace.resolveLocale(payload.locale)
+  const prompts = await workspace.promptsAll(locale)
+  return { action, op, parsed, sessionId, route, conversation, prompts, locale }
 }

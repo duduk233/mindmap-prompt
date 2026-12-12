@@ -11,6 +11,7 @@ import {
 import { outlineText } from '@mindmap-prompt/core/render.js'
 import { htmlListToTree, outlineHtmlText } from './clipboard.js'
 import { ROOT_ID } from './constants.js'
+import { L, getLocale } from './i18n.js'
 import { getDocEntry, redo, undo } from './store.js'
 
 export function createMapActions({
@@ -29,7 +30,7 @@ export function createMapActions({
     const d = docRef.current
     const effectiveKeyword = d.title.trim()
     if (!effectiveKeyword && !targetId) {
-      flash('先在左侧输入关键词，或点下方分词填入', 'error')
+      flash(L('先在左侧输入关键词，或点下方分词填入', 'Enter a topic on the left or click a word chip below'), 'error')
       return
     }
     const hit = targetId ? findNode(d.nodes, targetId) : undefined
@@ -48,18 +49,24 @@ export function createMapActions({
         ? (node?.options || [])
         : (node ? node.children : d.nodes).map(c => c.label),
       siblings: hit ? hit.siblings.filter(s => s.id !== targetId).map(s => s.label) : [],
-      outline: outlineText(d.nodes),
+      outline: outlineText(d.nodes, 0, undefined, getLocale()),
     }
     if (!targetId) {
       update(current => current.draftSeen === draft ? current : ({ ...current, draftSeen: draft }), '', { history: false })
     }
-    const verb = { children: targetId ? '往下问' : '展开', values: '换候选', concretize: '细化参数' }[mode]
+    const verb = {
+      children: targetId ? L('往下问', 'Expand') : L('展开', 'Expand'),
+      values: L('换候选', 'Options'),
+      concretize: L('细化参数', 'Drill down'),
+    }[mode]
+    const targetName = node?.label || effectiveKeyword
+    const title = L(`${verb}「${targetName}」`, `${verb} "${targetName}"`)
     const refs = new Map()
     let seenValues = 0
     const done = await runStream(
       targetId || ROOT_ID,
       mode,
-      `${verb}「${node?.label || effectiveKeyword}」`,
+      title,
       'suggest',
       request,
       (event, runId) => {
@@ -83,7 +90,7 @@ export function createMapActions({
       },
     )
     if (done && mode !== 'values') {
-      flash(`AI 加了 ${done.count} 项：选中节点后可直接点候选或按 Tab 填写`)
+      flash(L(`AI 加了 ${done.count} 项：选中节点后可直接点候选或按 Tab 填写`, `Added ${done.count} items: select a node to pick options or press Tab to add`))
     }
   }
 
@@ -103,7 +110,7 @@ export function createMapActions({
       if (!toggle) return
       if (active.children.length || active.question || active.options.length) {
         reveal(active.id)
-        flash('此节点下已有补充内容，已为你定位')
+        flash(L('此节点下已有补充内容，已为你定位', 'This node already has sub-items; jumped to it'))
       } else {
         update(d => removeNode(d, active.id))
       }
@@ -119,7 +126,7 @@ export function createMapActions({
 
   const flashUndoableDelete = (total, restoreId) => {
     const deletedRev = getDocEntry(sessionId).revision
-    flash(`已删除 ${total} 个节点`, 'info', () => {
+    flash(L(`已删除 ${total} 个节点`, `Deleted ${total} ${total === 1 ? 'node' : 'nodes'}`), 'info', () => {
       if (getDocEntry(sessionId).revision !== deletedRev) return false
       undo(sessionId)
       if (restoreId) reveal(restoreId)
@@ -185,12 +192,13 @@ export function createMapActions({
         return !d.nodes.length && !d.matrix ? { ...next, draftSeen: draft } : next
       })
       if (!focusId) {
-        flash('目标节点已不存在，请重新选择位置', 'error')
+        flash(L('目标节点已不存在，请重新选择位置', 'Target node no longer exists; select another node'), 'error')
         return false
       }
       setEditRequest(null)
       setSelectedId(focusId)
-      flash(`已导入 ${countNodes(branches)} 个节点`)
+      const n = countNodes(branches)
+      flash(L(`已导入 ${n} 个节点`, `Imported ${n} ${n === 1 ? 'node' : 'nodes'}`))
       return true
     },
     remove: id => {

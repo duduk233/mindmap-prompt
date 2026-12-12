@@ -3,6 +3,7 @@
  */
 import { createDoc, hasMatrixStructure, newId, toTemplate } from '@mindmap-prompt/core/model.js'
 import { call } from './api.js'
+import { L } from './i18n.js'
 
 function syncViewForDoc(loadedDoc, setView) {
   const hasMap = loadedDoc.nodes.length > 0
@@ -25,9 +26,9 @@ export function useLibraryActions({
   const saveTemplateDirect = async tpl => {
     try {
       await call('save-template', { template: tpl })
-      flash(`已将「${tpl.title}」存入模板库`)
+      flash(L(`已将「${tpl.title}」存入模板库`, `Saved "${tpl.title}" to templates`))
     } catch (error) {
-      flash(`保存模板失败：${error.message}`, 'error')
+      flash(L(`保存模板失败：${error.message}`, `Failed to save template: ${error.message}`), 'error')
     }
   }
 
@@ -36,7 +37,7 @@ export function useLibraryActions({
     if (!d.nodes.length && !hasMatrixStructure(d.matrix)) return
     const tpl = toTemplate(d, {
       id: newId('tpl-'),
-      title: d.title.trim() || ownWords.split('\n')[0]?.trim().slice(0, 32) || '未命名模板',
+      title: d.title.trim() || ownWords.split('\n')[0]?.trim().slice(0, 32) || L('未命名模板', 'Untitled template'),
     })
     saveTemplateDirect(tpl)
   }
@@ -48,7 +49,7 @@ export function useLibraryActions({
     update(() => ({ ...restored, step: 'map', draftSeen: draft }))
     setSelectedId(null)
     syncViewForDoc(restored, setView)
-    flash(`已载入历史「${item.title}」`)
+    flash(L(`已载入历史「${item.title}」`, `Loaded history "${item.title}"`))
   }
 
   const pinHistoryAsTemplate = item => {
@@ -56,7 +57,7 @@ export function useLibraryActions({
     const base = createDoc(item.doc)
     const tpl = toTemplate(base, {
       id: newId('tpl-'),
-      title: item.title || base.title || '未命名模板',
+      title: item.title || base.title || L('未命名模板', 'Untitled template'),
     })
     saveTemplateDirect(tpl)
   }
@@ -68,14 +69,14 @@ export function useLibraryActions({
     )
   }
 
-  const applyTemplate = t => {
+  const applyTemplate = tpl => {
     clearPolishState()
-    const loaded = createDoc(t)
+    const loaded = createDoc(tpl)
     update(d => {
       const { pendingSend: _, ...rest } = d
       return {
         ...rest,
-        title: d.title.trim() || t.title,
+        title: d.title.trim() || tpl.title,
         nodes: loaded.nodes.length ? loaded.nodes : d.nodes,
         matrix: loaded.matrix ?? d.matrix,
         step: 'map',
@@ -85,7 +86,7 @@ export function useLibraryActions({
     })
     setSelectedId(null)
     syncViewForDoc(loaded, setView)
-    flash(`已套用模板「${t.title}」`)
+    flash(L(`已套用模板「${tpl.title}」`, `Applied template "${tpl.title}"`))
   }
 
   return {

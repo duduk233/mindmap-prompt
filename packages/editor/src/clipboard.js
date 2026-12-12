@@ -1,6 +1,7 @@
 /**
  * Browser clipboard helpers, selection reader, and HTML outline/table parsers.
  */
+import { L } from './i18n.js'
 
 export function copyFromBrowser(text) {
   return navigator.clipboard.writeText(text)
@@ -37,7 +38,7 @@ export async function copyWithFlash(fn, okMessage, flash) {
     flash?.(okMessage)
     return true
   } catch {
-    flash?.('无法写入剪贴板', 'error')
+    flash?.(L('无法写入剪贴板', 'Failed to copy to clipboard'), 'error')
     return false
   }
 }

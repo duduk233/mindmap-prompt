@@ -6,6 +6,7 @@ import { h, useEffect, useRef, useState } from './react.js'
 import { clearChat, createThread, deleteThread, selectThread, useChatEntry } from './chatStore.js'
 import { Icon } from './common.jsx'
 import { CHAT_KEY, COMPOSE_KEY } from './constants.js'
+import { useT } from './i18n.js'
 import { routeText } from './modelHelpers.js'
 import { hasActiveOverlay, isEditableTarget, rovingKeyDown, useDismissableLayer } from './uiPrimitives.js'
 
@@ -34,6 +35,7 @@ export function AiDock({
   onApplyProposal,
   onClose,
 }) {
+  const t = useT()
   const subscribed = useChatEntry(sessionId)
   const messages = messagesProp ?? subscribed.chat
   const threads = threadsProp ?? subscribed.threads
@@ -141,11 +143,11 @@ export function AiDock({
           className="mmp-dock is-idle"
           aria-expanded={false}
           aria-haspopup="dialog"
-          title="展开 AI 对话，继续追问或切换对话"
+          title={t('展开 AI 对话，继续追问或切换对话', 'Open AI chat to ask follow-ups or switch threads')}
           onClick={() => setOpen(true)}
         >
           <Icon name="chat" size={14} />
-          <span>AI 对话</span>
+          <span>{t('AI 对话', 'AI Chat')}</span>
           {messages.length > 0 ? <span className="mmp-chat-count">{messages.length}</span> : null}
         </button>
       )
@@ -159,12 +161,12 @@ export function AiDock({
     }[run.status]
 
     const summary = run.status === 'running'
-      ? (run.items.length ? `已生成 ${run.items.length} 项` : run.route ? (run.buffered ? '生成中…' : '等待输出…') : '准备中…')
+      ? (run.items.length ? t(`已生成 ${run.items.length} 项`, `${run.items.length} generated`) : run.route ? (run.buffered ? t('生成中…', 'Generating…') : t('等待输出…', 'Waiting…')) : t('准备中…', 'Preparing…'))
       : run.status === 'done'
-        ? `完成${run.items.length ? ` · +${run.items.length} 项` : ''}`
+        ? `${t('完成', 'Done')}${run.items.length ? t(` · +${run.items.length} 项`, ` · +${run.items.length}`) : ''}`
         : run.status === 'stopped'
-          ? (run.key === COMPOSE_KEY ? '已停止，原稿保留' : run.items.length ? '已停止，已写入项保留' : '已停止')
-          : '执行失败'
+          ? (run.key === COMPOSE_KEY ? t('已停止，原稿保留', 'Stopped, original kept') : run.items.length ? t('已停止，已写入项保留', 'Stopped, generated items kept') : t('已停止', 'Stopped'))
+          : t('执行失败', 'Failed')
 
     const hasDetail = !!(onSend || run.reasoning || run.explanation || run.items.length || run.error || (run.text && run.key !== COMPOSE_KEY))
 
@@ -175,19 +177,19 @@ export function AiDock({
           <b>{run.title}</b>
           <span className="mmp-muted" role="status" aria-live="polite">{summary}</span>
           <span className="mmp-grow" />
-          {run.status === 'running' ? <button type="button" className="mmp-link" onClick={run.abort}>停止</button> : null}
+          {run.status === 'running' ? <button type="button" className="mmp-link" onClick={run.abort}>{t('停止', 'Stop')}</button> : null}
           {hasDetail ? (
             <button
               type="button"
               className="mmp-x"
-              title="展开详情与追问"
-              aria-label="展开 AI 对话"
+              title={t('展开详情与追问', 'Expand details & chat')}
+              aria-label={t('展开 AI 对话', 'Open AI chat')}
               aria-expanded={false}
               onClick={() => setOpen(true)}
             >+</button>
           ) : null}
           {run.status !== 'running' && onClose ? (
-            <button type="button" className="mmp-x" title="收起状态" aria-label="关闭 AI 状态条" onClick={onClose}>×</button>
+            <button type="button" className="mmp-x" title={t('收起状态', 'Dismiss status')} aria-label={t('关闭 AI 状态条', 'Dismiss AI status')} onClick={onClose}>×</button>
           ) : null}
         </div>
       </div>
@@ -195,22 +197,22 @@ export function AiDock({
   }
 
   const quickPrompts = step === 'compose'
-    ? ['精简一半字数，保留关键约束', '语气更克制直接', '检查有无矛盾或遗漏']
+    ? t(['精简一半字数，保留关键约束', '语气更克制直接', '检查有无矛盾或遗漏'], ['Cut length in half while keeping key constraints', 'Make the tone more direct and restrained', 'Check for contradictions or gaps'])
     : hasContent
       ? (activeView === 'grid'
-          ? ['补充遗漏的列或行', '解释表里各维度的作用', '帮我填入空白格草稿']
-          : ['补充遗漏的维度', '解释这些维度的区别', '精简冗余节点'])
+          ? t(['补充遗漏的列或行', '解释表里各维度的作用', '帮我填入空白格草稿'], ['Add missing columns or rows', 'Explain each dimension in the table', 'Draft values for empty cells'])
+          : t(['补充遗漏的维度', '解释这些维度的区别', '精简冗余节点'], ['Add missing dimensions', 'Explain the tradeoffs between these dimensions', 'Trim redundant nodes']))
       : hasKeyword
-        ? ['帮我拆解当前主题', '给几个切入方向建议']
-        : ['怎么用导图写好提示词？']
+        ? t(['帮我拆解当前主题', '给几个切入方向建议'], ['Break down the current topic', 'Suggest a few starting angles'])
+        : t(['怎么用导图写好提示词？'], ['How do I write better prompts with a mind map?'])
 
   const showRunCard = !!run && run.key !== CHAT_KEY && run.action !== 'chat' && (run.status === 'running' || !onSend || !messages.length)
   const latestRoute = run?.route || [...messages].reverse().find(m => m.route)?.route
-  const activeThread = threads.find(t => t.id === activeThreadId) || null
+  const activeThread = threads.find(th => th.id === activeThreadId) || null
   const orderedThreads = [...threads].reverse()
 
   return (
-    <div ref={dockRef} className={`mmp-dock is-open${run?.status ? ` is-${run.status}` : ''}`} role="dialog" aria-label="AI 对话" data-mmp-overlay="true">
+    <div ref={dockRef} className={`mmp-dock is-open${run?.status ? ` is-${run.status}` : ''}`} role="dialog" aria-label={t('AI 对话', 'AI Chat')} data-mmp-overlay="true">
       <div className="mmp-dock-head">
         {isRunning ? <span className="mmp-spinner" /> : <Icon name="chat" size={14} />}
         {onSelectThread ? (
@@ -220,15 +222,15 @@ export function AiDock({
             className={`mmp-chat-thread-btn${showThreads ? ' is-open' : ''}`}
             aria-expanded={showThreads}
             aria-haspopup="menu"
-            title="切换或新建对话"
+            title={t('切换或新建对话', 'Switch or create thread')}
             onClick={() => setShowThreads(v => !v)}
           >
-            <span className="mmp-chat-thread-title">{activeThread?.title || 'AI 对话'}</span>
+            <span className="mmp-chat-thread-title">{activeThread?.title || t('AI 对话', 'AI Chat')}</span>
             {threads.length > 1 ? <span className="mmp-chat-count">{threads.length}</span> : null}
             <span className="mmp-model-caret" aria-hidden="true">▾</span>
           </button>
         ) : (
-          <b>AI 对话</b>
+          <b>{t('AI 对话', 'AI Chat')}</b>
         )}
         {latestRoute ? <span className="mmp-muted mmp-chat-route">{routeText(latestRoute)}</span> : null}
         <span className="mmp-grow" />
@@ -236,19 +238,19 @@ export function AiDock({
           <button
             type="button"
             className="mmp-x"
-            title="新建对话"
-            aria-label="新建对话"
+            title={t('新建对话', 'New thread')}
+            aria-label={t('新建对话', 'New thread')}
             onClick={() => { onCreateThread(); setShowThreads(false) }}
           ><Icon name="plus" size={13} /></button>
         ) : null}
         {messages.length > 0 && !isRunning && onClear ? (
-          <button type="button" className="mmp-link mmp-chat-clear" title="清空当前对话记录" onClick={onClear}>清空</button>
+          <button type="button" className="mmp-link mmp-chat-clear" title={t('清空当前对话记录', 'Clear current thread')} onClick={onClear}>{t('清空', 'Clear')}</button>
         ) : null}
         <button
           type="button"
           className="mmp-x"
-          title="收起对话（Esc）"
-          aria-label="收起 AI 对话"
+          title={t('收起对话（Esc）', 'Collapse chat (Esc)')}
+          aria-label={t('收起 AI 对话', 'Collapse AI chat')}
           aria-expanded={true}
           onClick={() => setOpen(false)}
         >–</button>
@@ -258,7 +260,7 @@ export function AiDock({
           ref={threadPopRef}
           className="mmp-chat-thread-pop"
           role="menu"
-          aria-label="对话列表"
+          aria-label={t('对话列表', 'Threads')}
           data-mmp-overlay="true"
           onKeyDown={event => rovingKeyDown(event, '[role="menuitemradio"], .mmp-chat-thread-new')}
         >
@@ -276,8 +278,8 @@ export function AiDock({
                       onClick={() => { onSelectThread(thread.id); setShowThreads(false) }}
                     >
                       <span className="mmp-menu-check" aria-hidden="true">{isActive ? <Icon name="check" size={12} /> : null}</span>
-                      <span className="mmp-chat-scope-tag">{thread.scope === 'compose' ? '润色' : '导图'}</span>
-                      <span className="mmp-chat-thread-name">{thread.title || '新对话'}</span>
+                      <span className="mmp-chat-scope-tag">{thread.scope === 'compose' ? t('润色', 'Polish') : t('导图', 'Map')}</span>
+                      <span className="mmp-chat-thread-name">{thread.title || t('新对话', 'New thread')}</span>
                       <span className="mmp-muted">{thread.messages.length}</span>
                     </button>
                     {onDeleteThread ? (
@@ -285,8 +287,8 @@ export function AiDock({
                         type="button"
                         className="mmp-x"
                         disabled={isActive && busy}
-                        title={isActive && busy ? '生成中，先停止再删除' : '删除此对话'}
-                        aria-label={`删除对话「${thread.title || '新对话'}」`}
+                        title={isActive && busy ? t('生成中，先停止再删除', 'Stop generation before deleting') : t('删除此对话', 'Delete thread')}
+                        aria-label={t(`删除对话「${thread.title || '新对话'}」`, `Delete thread "${thread.title || 'New thread'}"`)}
                         onClick={() => onDeleteThread(thread.id)}
                       >×</button>
                     ) : null}
@@ -295,7 +297,7 @@ export function AiDock({
               })}
             </div>
           ) : (
-            <div className="mmp-muted mmp-chat-thread-empty">还没有历史对话</div>
+            <div className="mmp-muted mmp-chat-thread-empty">{t('还没有历史对话', 'No threads yet')}</div>
           )}
           {onCreateThread ? (
             <button
@@ -304,7 +306,7 @@ export function AiDock({
               onClick={() => { onCreateThread(); setShowThreads(false) }}
             >
               <span className="mmp-menu-check" aria-hidden="true"><Icon name="plus" size={12} /></span>
-              <span className="mmp-menu-label">新建对话</span>
+              <span className="mmp-menu-label">{t('新建对话', 'New thread')}</span>
             </button>
           ) : null}
         </div>
@@ -314,8 +316,8 @@ export function AiDock({
           <div className="mmp-chat-empty">
             <p className="mmp-muted">
               {step === 'compose'
-                ? '可以让我定向修改、精简或检查当前提示词；满意后点「采用此版」才会生效。'
-                : '可以继续追问生成原因，或直接让我补充、修改导图和表格。'}
+                ? t('可以让我定向修改、精简或检查当前提示词；满意后点「采用此版」才会生效。', 'Ask me to revise, tighten, or audit the prompt. Changes only apply after you click Accept.')
+                : t('可以继续追问生成原因，或直接让我补充、修改导图和表格。', 'Ask why something was suggested, or ask me to edit the mind map and table directly.')}
             </p>
             {onSend ? (
               <div className="mmp-chat-suggestions">
@@ -353,22 +355,22 @@ export function AiDock({
                   <div className="mmp-chat-bubble">
                     {msg.reasoning ? (
                       <details className="mmp-dock-notes">
-                        <summary>思考过程</summary>
+                        <summary>{t('思考过程', 'Reasoning')}</summary>
                         <div className="mmp-dock-think">{msg.reasoning}</div>
                       </details>
                     ) : null}
                     {msg.text ? (
                       <div className="mmp-chat-text">{msg.text}</div>
                     ) : msg.status === 'running' ? (
-                      <div className="mmp-chat-thinking"><span className="mmp-spinner" /><span>思考中…</span></div>
+                      <div className="mmp-chat-thinking"><span className="mmp-spinner" /><span>{t('思考中…', 'Thinking…')}</span></div>
                     ) : null}
                     {msg.proposal && (onPreviewProposal || onApplyProposal) ? (
                       <div className="mmp-chat-proposal-ops">
                         {onPreviewProposal ? (
-                          <button type="button" className="mmp-btn mmp-btn-soft" onClick={() => onPreviewProposal(msg.proposal)}>预览此版</button>
+                          <button type="button" className="mmp-btn mmp-btn-soft" onClick={() => onPreviewProposal(msg.proposal)}>{t('预览此版', 'Preview')}</button>
                         ) : null}
                         {onApplyProposal ? (
-                          <button type="button" className="mmp-btn mmp-btn-primary" onClick={() => onApplyProposal(msg.proposal)}>采用此版</button>
+                          <button type="button" className="mmp-btn mmp-btn-primary" onClick={() => onApplyProposal(msg.proposal)}>{t('采用此版', 'Accept')}</button>
                         ) : null}
                       </div>
                     ) : null}
@@ -378,7 +380,7 @@ export function AiDock({
                           {msg.changes.map((item, i) => <span key={i} className="mmp-dock-item">{item}</span>)}
                         </div>
                         {msg.kind !== 'action' && msg.status === 'done' ? (
-                          <div className="mmp-chat-undo-hint">已应用到画布 · ⌘Z 可撤销</div>
+                          <div className="mmp-chat-undo-hint">{t('已应用到画布 · ⌘Z 可撤销', 'Applied to canvas · ⌘Z to undo')}</div>
                         ) : null}
                       </div>
                     ) : null}
@@ -392,13 +394,13 @@ export function AiDock({
                 <div className="mmp-chat-bubble">
                   {run.reasoning ? (
                     <details className="mmp-dock-notes">
-                      <summary>思考过程</summary>
+                      <summary>{t('思考过程', 'Reasoning')}</summary>
                       <div className="mmp-dock-think">{run.reasoning}</div>
                     </details>
                   ) : null}
                   {run.explanation ? (
                     <details className="mmp-dock-notes" open>
-                      <summary>生成依据</summary>
+                      <summary>{t('生成依据', 'Rationale')}</summary>
                       <div className="mmp-dock-explanation">{run.explanation}</div>
                     </details>
                   ) : null}
@@ -407,7 +409,7 @@ export function AiDock({
                   ) : run.text && run.key !== COMPOSE_KEY ? (
                     <div className="mmp-dock-think">{run.text.slice(-600)}</div>
                   ) : run.status === 'running' ? (
-                    <div className="mmp-chat-thinking"><span className="mmp-spinner" /><span>生成中…</span></div>
+                    <div className="mmp-chat-thinking"><span className="mmp-spinner" /><span>{t('生成中…', 'Generating…')}</span></div>
                   ) : null}
                   {run.error ? <div className="mmp-error">{run.error}</div> : null}
                 </div>
@@ -423,8 +425,8 @@ export function AiDock({
             className="mmp-textarea mmp-chat-input"
             rows={1}
             value={draft}
-            placeholder="继续追问，或让我修改导图 / 表格…"
-            aria-label="继续向 AI 提问"
+            placeholder={t('继续追问，或让我修改导图 / 表格…', 'Ask a follow-up, or edit the map / table…')}
+            aria-label={t('继续向 AI 提问', 'Ask AI')}
             onChange={event => setDraft(event.target.value)}
             onKeyDown={event => {
               if (event.nativeEvent?.isComposing) return
@@ -438,16 +440,16 @@ export function AiDock({
             <button
               type="button"
               className="mmp-btn mmp-btn-soft mmp-chat-stop"
-              title="停止当前请求"
+              title={t('停止当前请求', 'Stop request')}
               onClick={() => (onAbort ?? run?.abort)?.()}
-            >停止</button>
+            >{t('停止', 'Stop')}</button>
           ) : (
             <button
               type="button"
               className="mmp-btn mmp-btn-primary mmp-chat-send"
               disabled={!draft.trim()}
-              title="发送（Enter）"
-              aria-label="发送"
+              title={t('发送（Enter）', 'Send (Enter)')}
+              aria-label={t('发送', 'Send')}
               onClick={submit}
             ><Icon name="send" size={14} /></button>
           )}

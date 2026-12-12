@@ -61,11 +61,11 @@ export function createHandler(ctx, config) {
     try {
       const body = await readBody(request)
       if (Object.hasOwn(GENERATION_OPS, action)) {
-        const { parsed, sessionId, route, prompts } = await prepareGeneration(workspace, action, body, {
+        const { parsed, sessionId, route, prompts, locale } = await prepareGeneration(workspace, action, body, {
           resolveRoute: (sid, base) => resolveRoute(ctx, sid, base),
           signal: abort.signal,
         })
-        const run = { ...config, prompts }
+        const run = { ...config, prompts, locale }
         const emit = startStream(response)
         emit({ type: 'route', route })
         try {
