@@ -37,12 +37,12 @@ async function post(handler, action, body, options = {}) {
     end(text) { if (text) this.body += text; this.writableEnded = true },
     once() {},
   }
-  await handler(request, response)
+  await handler(request, response, options.peer)
   if (String(response.headers['content-type']).includes('ndjson')) {
     const events = response.body.trim().split('\n').map(line => JSON.parse(line))
-    return { status: response.statusCode, events, done: events.find(e => e.type === 'done'), error: events.find(e => e.type === 'error') }
+    return { status: response.statusCode, headers: response.headers, events, done: events.find(e => e.type === 'done'), error: events.find(e => e.type === 'error') }
   }
-  return { status: response.statusCode, json: JSON.parse(response.body) }
+  return { status: response.statusCode, headers: response.headers, json: JSON.parse(response.body) }
 }
 
 async function withDir(fn) {
@@ -84,12 +84,14 @@ test('resolveConfig validates pairs, ranges, absolute dataDir, and apply release
   assert.equal(routes.size, 1)
 })
 
-test('HTTP semantics: 405 on GET, 404 on unknown action, 413 on oversized body, 400 on bad JSON', () => withDir(async dir => {
+test('HTTP semantics: 405 on GET, 404 on unknown action, 413 on oversized body, 400 on bad JSON, 403 on non-owner peer', () => withDir(async dir => {
   const handler = createHandler({ llm: fakeLlm('') }, resolveConfig({ dataDir: dir }))
   assert.equal((await post(handler, 'models', {}, { method: 'GET' })).status, 405)
   assert.equal((await post(handler, 'nope', {})).status, 404)
   assert.equal((await post(handler, 'models', {}, { rawBody: Buffer.from('{bad') })).status, 400)
   assert.equal((await post(handler, 'models', {}, { rawBody: Buffer.alloc(1024 * 1024 + 16, 65) })).status, 413)
+  assert.equal((await post(handler, 'models', {}, { peer: { principal: { kind: 'share-viewer' } } })).status, 403)
+  assert.equal((await post(handler, 'models', {}, { peer: { principal: { kind: 'owner' } } })).status, 200)
 }))
 
 test('suggest streams route, reasoning, deduplicated nodes, and candidate values', () => withDir(async dir => {
@@ -106,8 +108,9 @@ test('suggest streams route, reasoning, deduplicated nodes, and candidate values
     get: name => name === 'sessions' ? { get: id => id === 's1' ? { requestHeader: () => ({ config: { provider: 'deepseek', model: 'deepseek-chat' } }) } : undefined, list: () => [] } : undefined,
   }
   const handler = createHandler(ctx, resolveConfig({ dataDir: dir }))
-  const { status, events, done, error } = await post(handler, 'suggest', { sessionId: 's1', request: { mode: 'children', keyword: '好看', background: '卡牌手游', existing: ['已存在'] } })
+  const { status, headers, events, done, error } = await post(handler, 'suggest', { sessionId: 's1', request: { mode: 'children', keyword: '好看', background: '卡牌手游', existing: ['已存在'] } })
   assert.equal(status, 200)
+  assert.equal(headers['cache-control'], 'no-store, no-transform')
   assert.equal(error, undefined)
   assert.deepEqual(events[0], { type: 'route', route: { provider: 'deepseek', model: 'deepseek-chat', source: 'session' } })
   assert.ok(events.some(e => e.type === 'reasoning' && e.text === '想一想…'))

@@ -11,7 +11,7 @@ globalThis.localStorage = {
   removeItem: key => memory.delete(key),
 }
 
-const { factory, readComposerModel, readSessionContext, stream } = await import('./.build/client.mjs')
+const { collectSentMessages, factory, maxNodeSeq, readComposerModel, readSessionContext, stream } = await import('./.build/client.mjs')
 const modules = { react: React, 'react-dom': ReactDOM }
 const plugin = factory(id => modules[id])
 
@@ -38,6 +38,7 @@ test('factory registers only the composer launcher and two settings entries', ()
     sessionId: 's0',
     inputActions: { setDraft() {}, submit() {} },
     useInput: selector => selector({ draft: '' }),
+    useChat: selector => selector({ order: [], nodes: { values: () => [] } }),
   })), /mmp-launcher/)
   assert.match(renderToString(React.createElement(options.component, { view: 'page' })), /AI 使用的模型/)
   assert.match(renderToString(React.createElement(options.component, { view: 'summary' })), /mmp-set-summary/)
@@ -85,4 +86,31 @@ test('readSessionContext and readComposerModel tolerate missing services', async
   assert.deepEqual(readSessionContext('t'), { title: 'T', workspace: '' })
   assert.deepEqual(await readComposerModel('cold'), { provider: 'p', model: 'm' })
   services = {}
+})
+
+test('collectSentMessages and maxNodeSeq handle both v0.3 useChat stores and legacy session.nodes', () => {
+  const v3Store = {
+    values: () => [
+      { kind: 'assistant', anchorSeq: 4, data: { turn: 1 } },
+      { kind: 'user', anchorSeq: 2, data: { seq: 2, source: { kind: 'user' }, content: [{ type: 'text', text: '第一条' }] } },
+      { kind: 'steering', anchorSeq: 6, data: { seq: 6, source: { kind: 'user' }, content: [{ type: 'text', text: '插话' }] } },
+      { kind: 'turn-tail', anchorSeq: 6.1, data: { turn: 1 } },
+    ],
+  }
+  assert.equal(maxNodeSeq(v3Store, undefined), 6)
+  assert.deepEqual(collectSentMessages(v3Store, undefined), [
+    { kind: 'user', seq: 2, source: { kind: 'user' }, content: [{ type: 'text', text: '第一条' }] },
+    { kind: 'steering', seq: 6, source: { kind: 'user' }, content: [{ type: 'text', text: '插话' }] },
+  ])
+
+  const legacy = [
+    { kind: 'user', seq: 3, source: { kind: 'user' }, content: '旧版消息' },
+    { kind: 'assistant', seq: 5, content: '回复' },
+  ]
+  assert.equal(maxNodeSeq(undefined, legacy), 5)
+  assert.deepEqual(collectSentMessages(undefined, legacy), [
+    { kind: 'user', seq: 3, source: { kind: 'user' }, content: '旧版消息' },
+  ])
+  assert.equal(maxNodeSeq(undefined, undefined), -1)
+  assert.deepEqual(collectSentMessages(undefined, undefined), [])
 })

@@ -50,7 +50,11 @@ export function createHandler(ctx, config) {
     parseSessionId: defaultParseSessionId,
   })
 
-  return async function handler(request, response) {
+  return async function handler(request, response, peer) {
+    if (peer && peer.principal?.kind !== 'owner') {
+      sendJson(response, 403, { ok: false, error: '仅限当前工作区所有者访问' })
+      return
+    }
     if (request.method !== 'POST') {
       sendJson(response, 405, { ok: false, error: 'POST required' })
       return
@@ -99,7 +103,7 @@ export function createHandler(ctx, config) {
 function startStream(response) {
   response.statusCode = 200
   response.setHeader('content-type', 'application/x-ndjson; charset=utf-8')
-  response.setHeader('cache-control', 'no-store')
+  response.setHeader('cache-control', 'no-store, no-transform')
   response.setHeader('x-accel-buffering', 'no')
   response.flushHeaders?.()
   return event => {

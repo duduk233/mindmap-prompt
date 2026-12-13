@@ -34,10 +34,10 @@
   }
 }
 
-:is(.dark, [data-theme="dark"]) .mmp-root,
-:is(.dark, [data-theme="dark"]) .mmp-theme,
-:is(.dark, [data-theme="dark"]) .mmp-options,
-:is(.dark, [data-theme="dark"]) .mmp-set-page {
+:is(.dark, [data-theme="dark"], [data-ds-dark-theme]) .mmp-root,
+:is(.dark, [data-theme="dark"], [data-ds-dark-theme]) .mmp-theme,
+:is(.dark, [data-theme="dark"], [data-ds-dark-theme]) .mmp-options,
+:is(.dark, [data-theme="dark"], [data-ds-dark-theme]) .mmp-set-page {
   color-scheme: dark;
   --mmp-brand: #0a84ff;
   --mmp-primary: #0a84ff;

@@ -102,7 +102,46 @@ function useDraft(useInput) {
   return typeof useInput === 'function' ? useInput(state => state?.draft ?? '') : ''
 }
 
-function useWatchSent(sessionId, nodes) {
+/** Extract normalized user/steering messages from v0.3 `useChat` or legacy `session.nodes`. */
+export function collectSentMessages(chatNodes, legacyNodes) {
+  const source = typeof chatNodes?.values === 'function'
+    ? chatNodes.values()
+    : Array.isArray(chatNodes)
+      ? chatNodes
+      : Array.isArray(legacyNodes) ? legacyNodes : undefined
+  if (!source) return []
+  const out = []
+  for (const node of source) {
+    const kind = node?.kind
+    if (kind !== 'user' && kind !== 'steering') continue
+    const data = node.data && typeof node.data === 'object' ? node.data : node
+    const seq = Number.isSafeInteger(data.seq) ? data.seq : node.anchorSeq
+    out.push({ kind, seq, source: data.source, content: data.content })
+  }
+  return out
+}
+
+/** Highest integer sequence number present in v0.3 `useChat` or legacy `session.nodes`. */
+export function maxNodeSeq(chatNodes, legacyNodes) {
+  const source = typeof chatNodes?.values === 'function'
+    ? chatNodes.values()
+    : Array.isArray(chatNodes)
+      ? chatNodes
+      : Array.isArray(legacyNodes) ? legacyNodes : undefined
+  if (!source) return -1
+  let max = -1
+  for (const node of source) {
+    const seq = Number.isSafeInteger(node?.data?.seq)
+      ? node.data.seq
+      : Number.isSafeInteger(node?.seq)
+        ? node.seq
+        : Number.isSafeInteger(node?.anchorSeq) ? node.anchorSeq : -1
+    if (seq > max) max = seq
+  }
+  return max
+}
+
+function useWatchSent(sessionId, chatOrder, chatNodes, legacyNodes) {
   const sid = sessionId ? String(sessionId) : ''
   useEffect(() => {
     if (!sid) return
@@ -112,9 +151,9 @@ function useWatchSent(sessionId, nodes) {
       return
     }
     const afterSeq = pendingSeqs.get(sid)
-    if (afterSeq === undefined || !nodes) return
-    for (const message of nodes) {
-      if (!['user', 'steering'].includes(message.kind) || !(message.seq > afterSeq)) continue
+    if (afterSeq === undefined) return
+    for (const message of collectSentMessages(chatNodes, legacyNodes)) {
+      if (!(message.seq > afterSeq)) continue
       if (message.source?.kind && message.source.kind !== 'user') continue
       const text = extractTextBlocks(message.content)
       if (archiveIfSent(sid, text)) {
@@ -122,18 +161,20 @@ function useWatchSent(sessionId, nodes) {
         break
       }
     }
-  }, [sid, nodes])
+  }, [sid, chatOrder, chatNodes, legacyNodes])
 }
 
 /** Composer tool-row launcher + accessible modal dialog. */
 function ComposerButton(props) {
-  const { sessionId, session, inputActions, useInput } = props
+  const { sessionId, session, inputActions, useInput, useChat } = props
   const t = useT()
   const [open, setOpen] = useState(false)
   const [largeWindow, setLargeWindow] = useState(true)
   const [confirmClose, setConfirmClose] = useState(false)
   const draft = useDraft(useInput)
-  useWatchSent(sessionId, session?.nodes)
+  const chatOrder = typeof useChat === 'function' ? useChat(state => state?.order) : undefined
+  const chatNodes = typeof useChat === 'function' ? useChat(state => state?.nodes) : undefined
+  useWatchSent(sessionId, chatOrder, chatNodes, session?.nodes)
   const launcherRef = useRef(null)
   const cardRef = useRef(null)
   const alertRef = useRef(null)
@@ -219,11 +260,7 @@ function ComposerButton(props) {
   const deliver = (text, mode) => {
     if (!inputActions) return false
     if (mode === 'send' && sessionId) {
-      const baseline = session?.nodes?.reduce(
-        (seq, node) => Number.isSafeInteger(node.seq) ? Math.max(seq, node.seq) : seq,
-        -1,
-      ) ?? -1
-      pendingSeqs.set(String(sessionId), baseline)
+      pendingSeqs.set(String(sessionId), maxNodeSeq(chatNodes, session?.nodes))
     }
     inputActions.setDraft(text)
     if (mode === 'send') {
@@ -261,7 +298,7 @@ function ComposerButton(props) {
         <span>{t('提示导图', 'Mindmap Prompt')}</span>
       </button>
       {open && sessionId ? createPortal(
-        <div className="mmp-modal mmp-theme" role="dialog" aria-modal="true" aria-label={t('提示导图', 'Mindmap Prompt')}>
+        <div className="mmp-modal mmp-theme" data-window-drag-exclude="" role="dialog" aria-modal="true" aria-label={t('提示导图', 'Mindmap Prompt')}>
           <div className="mmp-modal-mask" onClick={requestClose} />
           <div className={`mmp-modal-card${largeWindow ? '' : ' is-compact'}`} data-mmp-undo-scope ref={cardRef} tabIndex={-1}>
             {confirmClose ? (
