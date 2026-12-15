@@ -7,7 +7,7 @@
  */
 import { isAbsolute, join, resolve } from 'node:path'
 import { MAX_FIELD } from '../ai-protocol.js'
-import { HttpError, badRequest } from '../error.js'
+import { HttpError, badRequest, localizeError } from '../error.js'
 import { GENERATION_OPS } from '../generation.js'
 import { isEnglish, resolveLocale } from '../i18n.js'
 import { parseModelSetting, parseSelection, parseSessionChoice, resolveBaseRoute } from '../model-route.js'
@@ -124,7 +124,7 @@ export function createWorkspaceHost(options) {
 
   const requireSessionId = value => {
     const id = parseSessionId(value)
-    if (!id) throw badRequest('会话 ID 无效')
+    if (!id) throw badRequest('会话 ID 无效', 'Invalid session id')
     return id
   }
 
@@ -138,6 +138,14 @@ export function createWorkspaceHost(options) {
    */
   async function handleAction(action, body = {}, signal) {
     const payload = body && typeof body === 'object' ? body : {}
+    try {
+      return await handleActionInner(action, payload, signal)
+    } catch (error) {
+      throw localizeError(error, payload.locale)
+    }
+  }
+
+  async function handleActionInner(action, payload, signal) {
     switch (action) {
       case 'models':
         return listModels(signal)
@@ -156,12 +164,14 @@ export function createWorkspaceHost(options) {
       }
       case 'session-context': {
         const id = requireSessionId(payload.sessionId)
-        const { text: _text, ...info } = await readConversation(id, signal)
+        const { text: _text, ...info } = await readConversation(id, signal, payload.locale)
         const entry = await stores.sessions.get(id)
         return {
           ...info,
+          firstPrompt: !isStandalone(id) && typeof info.firstPrompt === 'string' ? info.firstPrompt : '',
           withContext: !isStandalone(id) && entry.withContext === true,
           withDraft: entry.withDraft !== false,
+          withFirstPrompt: !isStandalone(id) && entry.withFirstPrompt === true,
         }
       }
       case 'save-session-context': {
@@ -173,10 +183,14 @@ export function createWorkspaceHost(options) {
         if ('withDraft' in payload) {
           patch.withDraft = payload.withDraft === false ? false : undefined
         }
+        if ('withFirstPrompt' in payload) {
+          patch.withFirstPrompt = !isStandalone(id) && payload.withFirstPrompt === true || undefined
+        }
         const entry = await stores.sessions.patch(id, patch)
         return {
           withContext: entry.withContext === true,
           withDraft: entry.withDraft !== false,
+          withFirstPrompt: entry.withFirstPrompt === true,
         }
       }
       case 'session-background':
@@ -187,7 +201,7 @@ export function createWorkspaceHost(options) {
           await stores.sessions.patch(requireSessionId(payload.sessionId), { background: undefined })
           return { background: null }
         }
-        if (typeof raw !== 'string') throw badRequest('背景必须是文本')
+        if (typeof raw !== 'string') throw badRequest('背景必须是文本', 'Background must be text')
         const clipped = raw.slice(0, MAX_FIELD)
         const background = clipped.trim() ? clipped : ''
         await stores.sessions.patch(requireSessionId(payload.sessionId), { background })
@@ -218,7 +232,7 @@ export function createWorkspaceHost(options) {
       case 'delete-history':
         return stores.history.remove(payload.id)
       default:
-        throw new HttpError(404, `未知的工作台操作 "${action}"`)
+        throw new HttpError(404, `未知的工作台操作 "${action}"`, `Unknown workspace action "${action}"`)
     }
   }
 
@@ -240,13 +254,13 @@ export function createWorkspaceHost(options) {
    * @param {AbortSignal} [signal]
    * @returns {Promise<string | undefined>}
    */
-  async function loadConversation(sessionId, withContext, signal) {
+  async function loadConversation(sessionId, withContext, signal, locale) {
     if (withContext !== true) return undefined
     const id = parseSessionId(sessionId)
     if (!id || isStandalone(id)) return undefined
-    const result = await readConversation(id, signal)
+    const result = await readConversation(id, signal, locale)
     if (result?.reason === 'error') {
-      throw new HttpError(502, '读取当前会话上下文失败，请重试或取消携带上下文')
+      throw new HttpError(502, '读取当前会话上下文失败，请重试或取消携带上下文', 'Failed to read session context. Retry or turn off chat context.')
     }
     return result?.text || undefined
   }
@@ -279,22 +293,26 @@ export function createWorkspaceHost(options) {
  * }} [options]
  */
 export async function prepareGeneration(workspace, action, body, options = {}) {
-  if (!Object.hasOwn(GENERATION_OPS, action)) {
-    throw new HttpError(404, `未知的生成操作 "${action}"`)
-  }
   const payload = body && typeof body === 'object' ? body : {}
-  const op = GENERATION_OPS[action]
-  const parsed = op.parse(payload.request)
-  const sessionId = options.requireSession
-    ? workspace.requireSessionId(payload.sessionId)
-    : workspace.parseSessionId(payload.sessionId)
-  const baseRoute = await workspace.resolveRequestRoute(payload)
-  const route = options.resolveRoute
-    ? await options.resolveRoute(sessionId, baseRoute)
-    : baseRoute
-  const conversation = await workspace.loadConversation(sessionId, payload.withContext === true, options.signal)
-  if (conversation) parsed.conversation = conversation
-  const locale = await workspace.resolveLocale(payload.locale)
-  const prompts = await workspace.promptsAll(locale)
-  return { action, op, parsed, sessionId, route, conversation, prompts, locale }
+  try {
+    if (!Object.hasOwn(GENERATION_OPS, action)) {
+      throw new HttpError(404, `未知的生成操作 "${action}"`, `Unknown generation action "${action}"`)
+    }
+    const op = GENERATION_OPS[action]
+    const parsed = op.parse(payload.request)
+    const sessionId = options.requireSession
+      ? workspace.requireSessionId(payload.sessionId)
+      : workspace.parseSessionId(payload.sessionId)
+    const baseRoute = await workspace.resolveRequestRoute(payload)
+    const route = options.resolveRoute
+      ? await options.resolveRoute(sessionId, baseRoute)
+      : baseRoute
+    const locale = await workspace.resolveLocale(payload.locale)
+    const conversation = await workspace.loadConversation(sessionId, payload.withContext === true, options.signal, locale)
+    if (conversation) parsed.conversation = conversation
+    const prompts = await workspace.promptsAll(locale)
+    return { action, op, parsed, sessionId, route, conversation, prompts, locale }
+  } catch (error) {
+    throw localizeError(error, payload.locale)
+  }
 }

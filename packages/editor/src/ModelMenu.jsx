@@ -8,7 +8,7 @@ import { call, onSessionChanged, onSettingsChanged } from './api.js'
 import { Icon } from './common.jsx'
 import { useT } from './i18n.js'
 import {
-  MODEL_SEP, findModel, getSessionChoice, invalidateSessionChoice,
+  MODEL_SEP, effortName, findModel, getSessionChoice, invalidateSessionChoice,
   lowestEffort, rememberSessionChoice,
 } from './modelHelpers.js'
 import { rovingKeyDown, useDismissableLayer } from './uiPrimitives.js'
@@ -78,7 +78,7 @@ export function ModelMenu({ sessionId, getModel, flash }) {
     })
   }
 
-  const effortText = route => route?.reasoningEffort ? ` · ${route.reasoningEffort}` : ''
+  const effortText = route => route?.reasoningEffort ? ` · ${effortName(route.reasoningEffort)}` : ''
   const defaultRoute = resolveBaseRoute({ mode: 'plugin' }, plugin?.model, plugin?.config, composer || undefined)
   const mode = choice?.mode ?? 'plugin'
   const found = mode === 'model' ? findModel(models || [], choice) : undefined
@@ -232,7 +232,7 @@ export function ModelMenu({ sessionId, getModel, flash }) {
                         model: activeRoute.model,
                         reasoningEffort: effort.id,
                       })}
-                    >{effort.name}</button>
+                    >{effortName(effort)}</button>
                   )
                 })}
               </div>

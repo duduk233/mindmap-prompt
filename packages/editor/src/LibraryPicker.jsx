@@ -6,7 +6,7 @@ import { segmentWords } from '@mindmap-prompt/core/draft.js'
 import { describeTemplate } from '@mindmap-prompt/core/model.js'
 import { Icon } from './common.jsx'
 import { L, useLocale, useT } from './i18n.js'
-import { h, useEffect, useMemo, useRef, useState } from './react.js'
+import { Fragment, h, useEffect, useMemo, useRef, useState } from './react.js'
 import { rovingKeyDown, useDismissableLayer } from './uiPrimitives.js'
 
 const POPOVER_LIMIT = 8
@@ -137,25 +137,55 @@ export function LibraryTrigger({ doc, draft, libraryProps }) {
 
 function LibraryPopover({ anchorRef, doc, draft, libraryProps, onClose }) {
   const t = useT()
+  useDismissableLayer({ open: true, refs: anchorRef, onClose })
+
+  return (
+    <div className="mmp-lib-pop" role="dialog" aria-label={t('导入历史或模板', 'Import history or template')} data-mmp-overlay="true">
+      <LibrarySearchPanel
+        autoFocus
+        doc={doc}
+        draft={draft}
+        history={libraryProps.history || []}
+        templates={libraryProps.templates || []}
+        onLoadHistory={item => { libraryProps.onLoadHistory?.(item); onClose() }}
+        onPinHistory={item => libraryProps.onPinHistory?.(item)}
+        onRemoveHistory={item => libraryProps.onRemoveHistory?.(item)}
+        onApplyTemplate={tpl => { libraryProps.onApplyTemplate?.(tpl); onClose() }}
+      />
+    </div>
+  )
+}
+
+/**
+ * Shared searchable library picker body (search box, auto-filter bar, and
+ * history/template list). Reused by both the "从模板导入" popover and the
+ * Background "结合模板" picker.
+ */
+export function LibrarySearchPanel({
+  doc, draft, history = [], templates = [],
+  autoFocus = false, autoFilter = true,
+  onLoadHistory, onPinHistory, onRemoveHistory, onApplyTemplate,
+  defaultTab, searchPlaceholder, searchAriaLabel, emptyText,
+  templateActionLabel, templateTitle,
+}) {
+  const t = useT()
   const [search, setSearch] = useState('')
   const [showAll, setShowAll] = useState(false)
   const inputRef = useRef(null)
-  const autoTerms = useMemo(() => deriveLibraryTerms(doc?.title, draft), [doc?.title, draft])
-
-  useDismissableLayer({ open: true, refs: anchorRef, onClose })
+  const autoTerms = useMemo(
+    () => autoFilter ? deriveLibraryTerms(doc?.title, draft) : [],
+    [autoFilter, doc?.title, draft],
+  )
 
   useEffect(() => {
-    inputRef.current?.focus({ preventScroll: true })
-  }, [])
+    if (autoFocus) inputRef.current?.focus({ preventScroll: true })
+  }, [autoFocus])
 
-  const history = libraryProps.history || []
-  const templates = libraryProps.templates || []
   const hasManual = search.trim() !== ''
   const autoActive = !hasManual && !showAll && autoTerms.length > 0
   const matchedHist = autoActive ? filterLibraryItems(history, autoTerms, 'history') : history
   const matchedTpl = autoActive ? filterLibraryItems(templates, autoTerms, 'templates') : templates
   const autoHit = autoActive && (matchedHist.length > 0 || matchedTpl.length > 0)
-
   const filteredHistory = hasManual
     ? filterLibraryItems(history, search, 'history')
     : autoHit ? matchedHist : history
@@ -164,14 +194,14 @@ function LibraryPopover({ anchorRef, doc, draft, libraryProps, onClose }) {
     : autoHit ? matchedTpl : templates
 
   return (
-    <div className="mmp-lib-pop" role="dialog" aria-label={t('导入历史或模板', 'Import history or template')} data-mmp-overlay="true">
+    <>
       <div className="mmp-lib-search">
         <input
           ref={inputRef}
           className="mmp-input mmp-lib-search-input"
           value={search}
-          placeholder={t('搜索历史或模板…', 'Search history or templates…')}
-          aria-label={t('筛选历史或模板', 'Filter history or templates')}
+          placeholder={searchPlaceholder || t('搜索历史或模板…', 'Search history or templates…')}
+          aria-label={searchAriaLabel || t('筛选历史或模板', 'Filter history or templates')}
           onChange={event => setSearch(event.target.value)}
         />
         {search ? (
@@ -185,19 +215,22 @@ function LibraryPopover({ anchorRef, doc, draft, libraryProps, onClose }) {
         </div>
       ) : null}
       <QuickLibrary
-        {...libraryProps}
         history={filteredHistory}
         templates={filteredTemplates}
-        defaultTab={filteredTemplates.length > 0 ? 'templates' : 'history'}
-        emptyText={hasManual ? t(`没有找到「${search.trim()}」`, `No results for "${search.trim()}"`) : undefined}
-        onLoadHistory={item => { libraryProps.onLoadHistory(item); onClose() }}
-        onApplyTemplate={tpl => { libraryProps.onApplyTemplate(tpl); onClose() }}
+        defaultTab={defaultTab ?? (filteredTemplates.length > 0 ? 'templates' : 'history')}
+        emptyText={hasManual ? t(`没有找到「${search.trim()}」`, `No results for "${search.trim()}"`) : emptyText}
+        onLoadHistory={onLoadHistory}
+        onPinHistory={onPinHistory}
+        onRemoveHistory={onRemoveHistory}
+        onApplyTemplate={onApplyTemplate}
+        templateActionLabel={templateActionLabel}
+        templateTitle={templateTitle}
       />
-    </div>
+    </>
   )
 }
 
-export function QuickLibrary({ history, templates, defaultTab, onLoadHistory, onPinHistory, onRemoveHistory, onApplyTemplate, emptyText }) {
+export function QuickLibrary({ history, templates, defaultTab, onLoadHistory, onPinHistory, onRemoveHistory, onApplyTemplate, emptyText, templateActionLabel, templateTitle }) {
   const locale = useLocale()
   const t = useT()
   const hasHistory = history.length > 0
@@ -246,12 +279,12 @@ export function QuickLibrary({ history, templates, defaultTab, onLoadHistory, on
           </div>
         )) : visible.map(tpl => (
           <div key={tpl.id} className="mmp-lib-row">
-            <button type="button" className="mmp-lib-main" title={t(`套用模板「${tpl.title}」`, `Apply template "${tpl.title}"`)} onClick={() => onApplyTemplate(tpl)}>
+            <button type="button" className="mmp-lib-main" title={templateTitle ? templateTitle(tpl) : t(`套用模板「${tpl.title}」`, `Apply template "${tpl.title}"`)} onClick={() => onApplyTemplate(tpl)}>
               <span className="mmp-lib-title">{tpl.title}</span>
               <span className="mmp-lib-meta">{describeTemplate(tpl, locale)}</span>
             </button>
             <div className="mmp-lib-ops">
-              <button type="button" className="mmp-lib-act" onClick={() => onApplyTemplate(tpl)}>{t('使用', 'Use')}</button>
+              <button type="button" className="mmp-lib-act" onClick={() => onApplyTemplate(tpl)}>{templateActionLabel || t('使用', 'Use')}</button>
             </div>
           </div>
         ))}

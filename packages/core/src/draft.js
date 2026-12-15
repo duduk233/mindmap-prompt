@@ -3,6 +3,7 @@
  * delivered-prompt detection, composer diffing, keyword segmentation, and
  * background composition.
  */
+import { isEnglish } from './i18n.js'
 
 export const MAX_DRAFT_BG = 3000
 
@@ -167,26 +168,61 @@ export function splitColumns(text) {
 /**
  * Automatic session background line (session title + workspace folder name).
  * @param {{ title?: string, workspace?: string }} context
+ * @param {unknown} [locale]
  * @returns {string}
  */
-export function sessionBackground(context = {}) {
+export function sessionBackground(context = {}, locale) {
+  const en = isEnglish(locale)
+  const sep = en ? ': ' : '：'
   const parts = []
-  if (context.title) parts.push(`会话：${String(context.title).trim().replace(/[。.！!？?；;，,、]+$/, '')}`)
-  if (context.workspace) parts.push(`项目：${context.workspace.split(/[\\/]/).filter(Boolean).pop() || context.workspace}`)
-  return parts.join('；')
+  if (context.title) {
+    const title = String(context.title).trim().replace(/[。.！!？?；;，,、]+$/, '')
+    parts.push(`${en ? 'Session' : '会话'}${sep}${title}`)
+  }
+  if (context.workspace) {
+    const folder = context.workspace.split(/[\\/]/).filter(Boolean).pop() || context.workspace
+    parts.push(`${en ? 'Project' : '项目'}${sep}${folder}`)
+  }
+  return parts.join(en ? '; ' : '；')
+}
+
+const draftLabel = locale => (isEnglish(locale) ? 'Task' : '想做的事')
+const firstPromptLabel = locale => (isEnglish(locale) ? 'First prompt' : '第一段提示词')
+
+function appendBackgroundLine(notes, text, label, locale) {
+  const base = String(notes || '').trim()
+  const clean = String(text || '').trim()
+  if (!clean) return base
+  const sep = isEnglish(locale) ? ': ' : '：'
+  const tagged = `${label}${sep}${clean.slice(0, MAX_DRAFT_BG)}`
+  if (!base) return tagged
+  if (base.includes(tagged)) return base
+  return `${base}\n${tagged}`
+}
+
+function removeBackgroundLine(notes, text, label, locale) {
+  const base = String(notes || '')
+  const trimmed = String(text || '').trim().slice(0, MAX_DRAFT_BG)
+  if (!trimmed) return base
+  const sep = isEnglish(locale) ? ': ' : '：'
+  const tagged = `${label}${sep}${trimmed}`
+  if (base.trim() === tagged) return ''
+  const idx = base.indexOf(tagged)
+  if (idx < 0) return base
+  const before = base.slice(0, idx).replace(/\n+$/, '')
+  const after = base.slice(idx + tagged.length).replace(/^\n+/, '')
+  return [before, after].filter(Boolean).join('\n')
 }
 
 /**
  * Background sent to AI side calls: notes + current task text.
  * @param {string} notes
  * @param {string} draft
+ * @param {unknown} [locale]
  * @returns {string}
  */
-export function joinBackground(notes, draft) {
-  const parts = [String(notes || '').trim()]
-  const clean = String(draft || '').trim()
-  if (clean) parts.push(`想做的事：${clean.slice(0, MAX_DRAFT_BG)}`)
-  return parts.filter(Boolean).join('\n')
+export function joinBackground(notes, draft, locale) {
+  return appendBackgroundLine(notes, draft, draftLabel(locale), locale)
 }
 
 /**
@@ -194,17 +230,89 @@ export function joinBackground(notes, draft) {
  * when the user unchecks 「带上输入框」.
  * @param {string} notes
  * @param {string} draft
+ * @param {unknown} [locale]
  * @returns {string}
  */
-export function removeBackgroundDraft(notes, draft) {
-  const base = String(notes || '')
-  const trimmed = String(draft || '').trim().slice(0, MAX_DRAFT_BG)
-  if (!trimmed) return base
-  const tagged = `想做的事：${trimmed}`
-  if (base.trim() === tagged) return ''
-  const idx = base.indexOf(tagged)
-  if (idx < 0) return base
-  const before = base.slice(0, idx).replace(/\n+$/, '')
-  const after = base.slice(idx + tagged.length).replace(/^\n+/, '')
-  return [before, after].filter(Boolean).join('\n')
+export function removeBackgroundDraft(notes, draft, locale) {
+  return removeBackgroundLine(notes, draft, draftLabel(locale), locale)
+}
+
+/**
+ * Render a saved template's structure and guiding questions as editable
+ * Background text. Keeps node labels/questions and matrix axes, omitting
+ * answers and options (templates are already answer-free).
+ * @param {any} template
+ * @param {unknown} [locale]
+ * @returns {string}
+ */
+export function templateBackgroundText(template, locale) {
+  if (!template || typeof template !== 'object') return ''
+  const en = isEnglish(locale)
+  const lines = []
+  const visit = (nodes, depth) => {
+    for (const node of Array.isArray(nodes) ? nodes : []) {
+      if (!node || typeof node !== 'object') continue
+      const label = normalizeText(node.label)
+      const question = normalizeText(node.question)
+      if (!label && !question) continue
+      const sep = en ? ': ' : '：'
+      lines.push(`${'  '.repeat(depth)}- ${label}${question ? `${sep}${question}` : ''}`)
+      visit(node.children, depth + 1)
+    }
+  }
+  visit(template.nodes, 0)
+  const matrix = template.matrix
+  if (matrix && typeof matrix === 'object') {
+    const rows = (Array.isArray(matrix.rows) ? matrix.rows : []).map(row => normalizeText(row?.label)).filter(Boolean)
+    const cols = (Array.isArray(matrix.columns) ? matrix.columns : []).map(col => {
+      const label = normalizeText(col?.label)
+      const question = normalizeText(col?.question)
+      if (!label && !question) return ''
+      return question ? `${label || question}${en ? ' (' : '（'}${question}${en ? ')' : '）'}` : label
+    }).filter(Boolean)
+    if (rows.length) lines.push(`${en ? 'Rows' : '行'}${en ? ': ' : '：'}${rows.join(en ? ', ' : '、')}`)
+    if (cols.length) lines.push(`${en ? 'Columns' : '列'}${en ? ': ' : '：'}${cols.join(en ? '; ' : '；')}`)
+  }
+  const title = normalizeText(template.title) || (en ? 'Untitled' : '未命名')
+  if (!lines.length && !title) return ''
+  return [`${en ? 'Template' : '结合模板'}${en ? ': ' : '：'}${title}`, ...lines].join('\n')
+}
+
+/**
+ * Append a template block to editable background text once (no-op if the same
+ * template block is already present).
+ * @param {string} notes
+ * @param {any} template
+ * @param {unknown} [locale]
+ * @returns {string}
+ */
+export function joinBackgroundTemplate(notes, template, locale) {
+  const base = String(notes || '').trim()
+  const block = templateBackgroundText(template, locale)
+  if (!block) return base
+  if (base.includes(block)) return base
+  return base ? `${base}\n${block}` : block
+}
+
+/**
+ * Append the session's first prompt paragraph to editable background text
+ * when 「带上第一段提示词」 is enabled (actual text, no placeholder token).
+ * @param {string} notes
+ * @param {string} firstPrompt
+ * @param {unknown} [locale]
+ * @returns {string}
+ */
+export function joinBackgroundFirstPrompt(notes, firstPrompt, locale) {
+  return appendBackgroundLine(notes, firstPrompt, firstPromptLabel(locale), locale)
+}
+
+/**
+ * Remove the appended first-prompt line when 「带上第一段提示词」 is unchecked.
+ * @param {string} notes
+ * @param {string} firstPrompt
+ * @param {unknown} [locale]
+ * @returns {string}
+ */
+export function removeBackgroundFirstPrompt(notes, firstPrompt, locale) {
+  return removeBackgroundLine(notes, firstPrompt, firstPromptLabel(locale), locale)
 }

@@ -179,6 +179,7 @@ export function createMapActions({
           html,
           htmlListToTree,
           htmlToText: outlineHtmlText,
+          locale: getLocale(),
         })
       } catch (error) {
         flash(error.message, 'error')

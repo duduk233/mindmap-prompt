@@ -27,7 +27,7 @@ const MAX_BYTES = 512 * 1024
 export function createTemplateStore(dir) {
   const serialize = createWriteQueue()
   const fileOf = id => {
-    if (typeof id !== 'string' || !SAFE_ID.test(id)) throw badRequest('模板 id 只能包含字母、数字、- 和 _')
+    if (typeof id !== 'string' || !SAFE_ID.test(id)) throw badRequest('模板 id 只能包含字母、数字、- 和 _', 'Template id may only contain letters, digits, - and _')
     return join(dir, `${id}.json`)
   }
 
@@ -66,14 +66,14 @@ export function createTemplateStore(dir) {
     save(template) {
       return serialize(async () => {
         if (!template || typeof template !== 'object' || !Array.isArray(template.nodes)) {
-          throw badRequest('模板格式不正确')
+          throw badRequest('模板格式不正确', 'Invalid template format')
         }
         const id = String(template.id || '')
         const file = fileOf(id)
         const clean = toTemplate(template, { id, title: template.title })
         const record = { ...clean, updatedAt: Date.now() }
         const body = JSON.stringify(record, null, 2)
-        if (Buffer.byteLength(body) > MAX_BYTES) throw badRequest('模板过大（上限 512 KiB）')
+        if (Buffer.byteLength(body) > MAX_BYTES) throw badRequest('模板过大（上限 512 KiB）', 'Template is too large (512 KiB limit)')
         await writeAtomic(file, body)
         return record
       })

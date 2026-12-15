@@ -6,7 +6,7 @@ import { Plugin } from '@opencode/plugin'
 import { join } from 'node:path'
 import { homedir } from 'node:os'
 import { createTimeoutSignal } from '@mindmap-prompt/core/async.js'
-import { HttpError, badRequest } from '@mindmap-prompt/core/error.js'
+import { HttpError, badRequest, localizeError } from '@mindmap-prompt/core/error.js'
 import {
   createWorkspaceHost, formatTimeoutError, prepareGeneration, resolveHostConfig,
 } from '@mindmap-prompt/core/node/host.js'
@@ -33,7 +33,7 @@ export function createHandlers(ctx, config, publishStart) {
     dataDir: config.dataDir,
     configModel: config,
     listModels: signal => listModels(ctx, signal),
-    readConversation: (sessionId, signal) => readConversation(ctx, sessionId, signal),
+    readConversation: (sessionId, signal, locale) => readConversation(ctx, sessionId, signal, locale),
     parseSessionId: parseOpencodeSessionId,
     standaloneId: STANDALONE,
   })
@@ -72,11 +72,12 @@ export function createHandlers(ctx, config, publishStart) {
     try {
       signal.throwIfAborted()
       return wrap(await run(action, body, signal))
-    } catch (error) {
+    } catch (rawError) {
+      const error = localizeError(rawError, body?.locale)
       if (!timeout?.aborted && !(error instanceof HttpError) && !call.signal?.aborted) {
         console.error('[mindmap-prompt] unexpected RPC error:', error)
       }
-      const message = timeout?.aborted ? formatTimeoutError(config.timeoutMs) : error?.message || String(error)
+      const message = timeout?.aborted ? formatTimeoutError(config.timeoutMs, '', body?.locale) : error?.message || String(error)
       return call.error('failed', message, {})
     } finally {
       timeoutHandle?.dispose()

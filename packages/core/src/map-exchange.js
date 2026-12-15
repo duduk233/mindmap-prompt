@@ -1,5 +1,6 @@
 import { fromMarkdown } from 'mdast-util-from-markdown'
 import { escapeHtml, extractHtmlJsonAttr } from './html.js'
+import { isEnglish } from './i18n.js'
 import { AI_DECIDES, countNodes, createNode, findNode, insertNodes, oneLine } from './model.js'
 
 export const MAX_OUTLINE_SIZE = 256 * 1024
@@ -95,12 +96,13 @@ export function parseMapHtml(html, htmlListToTree) {
 }
 
 /** Clipboard text can be an Xmind outline, bullet list, CommonMark, or SimpleMindMap JSON. */
-export function parseMapOutline(input, htmlToText = s => s, format = 'clipboard') {
+export function parseMapOutline(input, htmlToText = s => s, format = 'clipboard', locale) {
+  const en = isEnglish(locale)
   if (input.length > MAX_OUTLINE_SIZE || new TextEncoder().encode(input).length > MAX_OUTLINE_SIZE) {
-    throw new Error('导图内容过大（上限 256 KB）')
+    throw new Error(en ? 'Outline is too large (256 KB limit)' : '导图内容过大（上限 256 KB）')
   }
   const source = input.replace(/^\uFEFF/, '').trimEnd()
-  if (!source.trim()) throw new Error('请先粘贴导图大纲或选择文件')
+  if (!source.trim()) throw new Error(en ? 'Paste an outline or choose a file first' : '请先粘贴导图大纲或选择文件')
 
   const makeEntry = () => {
     const visit = createNodeGuard()
@@ -111,9 +113,9 @@ export function parseMapOutline(input, htmlToText = s => s, format = 'clipboard'
   }
 
   const branches = isSimpleMindMapJson(source)
-    ? readSimpleMindMap(source, makeEntry(), typeof htmlToText === 'function' ? htmlToText : s => s)
+    ? readSimpleMindMap(source, makeEntry(), typeof htmlToText === 'function' ? htmlToText : s => s, locale)
     : readOutline(source, makeEntry, format)
-  if (!branches.length) throw new Error('没有找到可导入的导图节点')
+  if (!branches.length) throw new Error(en ? 'No importable outline nodes found' : '没有找到可导入的导图节点')
   return branches.map(node => createNode(node))
 }
 
@@ -121,21 +123,22 @@ export function parseMapOutline(input, htmlToText = s => s, format = 'clipboard'
  * Unified outline import entry: prefers internal `data-mmp` or HTML lists when
  * pasting rich clipboard data, falling back to plain-text / Markdown / SimpleMindMap JSON.
  */
-export function parseClipboardOutline(source, { format = 'clipboard', html = '', htmlListToTree, htmlToText } = {}) {
+export function parseClipboardOutline(source, { format = 'clipboard', html = '', htmlListToTree, htmlToText, locale } = {}) {
   const fromHtml = !isSimpleMindMapJson(source) && format !== 'markdown' && html
     ? parseMapHtml(html, htmlListToTree)
     : null
-  return fromHtml ?? parseMapOutline(source, htmlToText, format)
+  return fromHtml ?? parseMapOutline(source, htmlToText, format, locale)
 }
 
-function readSimpleMindMap(source, entry, htmlToText) {
+function readSimpleMindMap(source, entry, htmlToText, locale) {
+  const en = isEnglish(locale)
   let payload
-  try { payload = JSON.parse(source) } catch { throw new Error('思绪节点数据不完整') }
+  try { payload = JSON.parse(source) } catch { throw new Error(en ? 'SimpleMindMap data is incomplete' : '思绪节点数据不完整') }
   const branches = Array.isArray(payload?.data) ? payload.data : [payload?.data]
-  if (payload?.simpleMindMap !== true) throw new Error('无法识别思绪节点数据')
+  if (payload?.simpleMindMap !== true) throw new Error(en ? 'Unrecognized SimpleMindMap data' : '无法识别思绪节点数据')
   const readNode = (node, depth) => {
     if (typeof node?.data?.text !== 'string' || (node.children !== undefined && !Array.isArray(node.children))) {
-      throw new Error('思绪节点格式不正确')
+      throw new Error(en ? 'Invalid SimpleMindMap node format' : '思绪节点格式不正确')
     }
     const { text, richText, expand } = node.data
     const out = entry(richText === true ? htmlToText(text) : text, depth)

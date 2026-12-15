@@ -89,6 +89,26 @@ export function selectThread(sessionId, threadId) {
   emit(rec, { threads: rec.state.threads, activeThreadId: hit.id, chat: hit.messages })
 }
 
+/**
+ * Return the active thread when it matches `scope`, else select the most
+ * recent thread with that scope, else create a new one. Keeps map and compose
+ * conversations from leaking into each other.
+ */
+export function ensureScopeThread(sessionId, scope, title = '') {
+  const normalizedScope = scope === 'compose' ? 'compose' : 'map'
+  const rec = slot(sessionId)
+  const active = rec.state.threads.find(t => t.id === rec.state.activeThreadId)
+  if (active?.scope === normalizedScope) return active.id
+  for (let i = rec.state.threads.length - 1; i >= 0; i--) {
+    const thread = rec.state.threads[i]
+    if (thread.scope === normalizedScope) {
+      selectThread(sessionId, thread.id)
+      return thread.id
+    }
+  }
+  return createThread(sessionId, { scope: normalizedScope, title })
+}
+
 export function deleteThread(sessionId, threadId) {
   const rec = slot(sessionId)
   const list = rec.state.threads.filter(t => t.id !== threadId)

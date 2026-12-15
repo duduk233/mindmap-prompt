@@ -61,6 +61,12 @@ export function Grid({ matrix, mctl, busy, copyText, flash }) {
 
   const handlePaste = event => {
     if (!mctl.pasteGrid || event.target?.hasAttribute?.('data-matrix-head')) return
+    const target = event.target
+    if (target && /^(TEXTAREA|INPUT)$/.test(target.tagName || '')) {
+      const start = target.selectionStart
+      const end = target.selectionEnd
+      if (typeof start === 'number' && typeof end === 'number' && start !== end) return
+    }
     const text = event.clipboardData?.getData('text/plain') || ''
     const html = event.clipboardData?.getData('text/html') || ''
     if (!text.trim() && !html.trim()) return

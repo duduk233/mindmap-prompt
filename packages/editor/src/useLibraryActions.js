@@ -73,7 +73,7 @@ export function useLibraryActions({
     clearPolishState()
     const loaded = createDoc(tpl)
     update(d => {
-      const { pendingSend: _, ...rest } = d
+      const { pendingSend: _, composedEdited: __, ...rest } = d
       return {
         ...rest,
         title: d.title.trim() || tpl.title,

@@ -48,7 +48,10 @@ export async function resolveRoute(ctx, sessionId, routeInput) {
     const models = await ctx.llm.listModels(provider.id).catch(() => [])
     if (models.length) return { provider: provider.id, model: models[0].id, source: 'fallback' }
   }
-  throw badRequest('找不到可用模型：请在编辑器右上角的模型菜单或 dsh「插件」页里选择模型，或在输入框选择一个模型')
+  throw badRequest(
+    '找不到可用模型：请在编辑器右上角的模型菜单或 dsh「插件」页里选择模型，或在输入框选择一个模型',
+    'No model available: choose one from the editor model menu, the dsh Plugins page, or the composer model picker',
+  )
 }
 
 /**

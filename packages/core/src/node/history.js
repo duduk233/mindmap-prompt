@@ -37,7 +37,7 @@ export function createHistoryStore(file, limit = 30) {
     save(input) {
       return store.update(current => {
         const entry = normalizeHistoryEntry(input)
-        if (Buffer.byteLength(JSON.stringify(entry)) > MAX_ENTRY_BYTES) throw badRequest('历史记录过大')
+        if (Buffer.byteLength(JSON.stringify(entry)) > MAX_ENTRY_BYTES) throw badRequest('历史记录过大', 'History entry is too large')
         const filtered = current.entries.filter(
           item => item.id !== entry.id && !(item.prompt && item.prompt === entry.prompt && item.title === entry.title),
         )
@@ -47,7 +47,7 @@ export function createHistoryStore(file, limit = 30) {
     },
     remove(id) {
       return store.update(current => {
-        if (typeof id !== 'string' || !id) throw badRequest('缺少历史记录 id')
+        if (typeof id !== 'string' || !id) throw badRequest('缺少历史记录 id', 'Missing history entry id')
         const entries = current.entries.filter(item => item.id !== id)
         return {
           next: { entries },

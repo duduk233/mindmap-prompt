@@ -6,12 +6,12 @@
 import { createDoc } from '@mindmap-prompt/core/model.js'
 import { storageKey } from './api.js'
 import {
-  appendChat, clearChat, createThread, deleteThread,
+  appendChat, clearChat, createThread, deleteThread, ensureScopeThread,
   getChatEntry, patchChat, selectThread,
 } from './chatStore.js'
 import { getStorage } from './storage.js'
 
-export { appendChat, clearChat, createThread, deleteThread, patchChat, selectThread }
+export { appendChat, clearChat, createThread, deleteThread, ensureScopeThread, patchChat, selectThread }
 
 const KEY = sessionId => storageKey(`doc:${sessionId}`)
 const SESSION_LIMIT = 50

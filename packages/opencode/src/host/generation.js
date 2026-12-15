@@ -12,7 +12,7 @@ import { isEnglish } from '@mindmap-prompt/core/i18n.js'
  */
 export async function resolveFallbackRoute(ctx, signal) {
   const { data: model } = await ctx.model.default(undefined, { signal })
-  if (!model) throw badRequest('找不到可用模型：请先在 OpenCode 连接模型服务，再选择一个模型')
+  if (!model) throw badRequest('找不到可用模型：请先在 OpenCode 连接模型服务，再选择一个模型', 'No model available: connect a model provider in OpenCode, then choose a model')
   return { provider: model.providerID, model: model.id, source: 'fallback' }
 }
 

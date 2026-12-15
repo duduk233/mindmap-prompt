@@ -20,17 +20,17 @@ globalThis.localStorage = {
 const {
   bindReact, configureEditor, onSettingsChanged,
   getEntry, subscribe, setDoc, undo, redo, flushPersistence, disposePersistence,
-  createThread, selectThread, deleteThread, appendChat, patchChat, clearChat,
+  createThread, selectThread, deleteThread, ensureScopeThread, appendChat, patchChat, clearChat,
   computeLineDiff, diffSummary,
   applyChatEventToDoc, findNodeByLabel,
   matchesSentPrompt, buildHistoryEntry, archiveAndClear, archiveIfSent,
   htmlListToTree, htmlTableToGrid, outlineHtmlText, readTextSelection,
-  looksLikeOutline, getSessionChoice, invalidateSessionChoice,
+  looksLikeOutline, getSessionChoice, invalidateSessionChoice, effortName, lowestEffort,
   hasActiveOverlay, rovingKeyDown, isEditableTarget,
   Editor, Grid, boxesInRect, layoutMap, resolveOutputSource, formatRelativeTime,
   deriveLibraryTerms, filterLibraryItems,
   appendDraftSegment,
-  Starter, DraftSelectTrigger, LibraryTrigger, QuickLibrary, TableHero, AiDock, ComposeStep, CandidateBar, ContextBar, SettingsPage, getLocale, setLanguage,
+  Starter, DraftSelectTrigger, LibraryTrigger, QuickLibrary, LibrarySearchPanel, TableHero, AiDock, ComposeStep, CandidateBar, ContextBar, SettingsCard, SettingsPage, getLocale, setLanguage,
 } = await import('./.build/editor.mjs')
 
 bindReact(React, ReactDOM)
@@ -59,6 +59,20 @@ const sample = () => createDoc({
   },
 })
 
+test('Include draft only uses the current composer text, not a previous task', () => {
+  const sid = 's-empty-composer'
+  memory.set(`test-mmp:doc:${sid}`, JSON.stringify(createDoc({ title: '空输入', task: '上次草稿' })))
+  memory.set('test-mmp:view', 'map')
+  const html = renderToString(React.createElement(Editor, {
+    sessionId: sid,
+    context: { title: '空输入', workspace: '/app/demo', draft: '' },
+    onDeliver() {},
+  }))
+  assert.doesNotMatch(html, /上次草稿/)
+  assert.match(html, /输入框为空，没有可插入的内容/)
+  assert.match(html, /<button[^>]*class="mmp-insert-btn"[^>]*disabled=""[^>]*title="输入框为空，没有可插入的内容"/)
+})
+
 test('Editor renders map, grid, and flattened compose views with ARIA and 3-way output source', () => {
   const doc = sample()
   memory.set('test-mmp:doc:s-views', JSON.stringify(doc))
@@ -75,8 +89,8 @@ test('Editor renders map, grid, and flattened compose views with ARIA and 3-way 
   assert.match(mapHtml, /提示导图/)
   assert.match(mapHtml, /导图 \+ 表格/)
   assert.match(mapHtml, /会话：B站视频；项目：demo/)
-  assert.match(mapHtml, /带上输入框/)
-  assert.match(mapHtml, /带上会话上下文/)
+  assert.match(mapHtml, /插入输入框/)
+  assert.match(mapHtml, /插入会话上下文/)
   assert.match(mapHtml, /AI 对话/)
   assert.doesNotMatch(mapHtml, /is-ghost/)
   assert.ok(mapHtml.indexOf('撤销（⌘Z）') < mapHtml.indexOf('mmp-progress'))
@@ -86,7 +100,9 @@ test('Editor renders map, grid, and flattened compose views with ARIA and 3-way 
     context: { title: 'B站视频', workspace: '/app/demo', draft: '把视频卡片改得更高级' },
     onDeliver() {},
   }))
-  assert.match(freshHtml, /会话：B站视频；项目：demo\n想做的事：把视频卡片改得更高级/)
+  assert.match(freshHtml, /id="mmp-context-notes"[^>]*>会话：B站视频；项目：demo<\/textarea>/)
+  assert.doesNotMatch(freshHtml, /想做的事：把视频卡片改得更高级/)
+  assert.match(freshHtml, /插入当前输入框内容到背景：把视频卡片改得更高级/)
 
   memory.set('test-mmp:view', 'grid')
   const gridHtml = renderToString(React.createElement(Editor, { sessionId: 's-views', context: {}, onDeliver() {} }))
@@ -119,13 +135,13 @@ test('Editor renders map, grid, and flattened compose views with ARIA and 3-way 
   assert.match(tableComposeHtml, /淡入 200ms/)
   assert.doesNotMatch(tableComposeHtml, /未填项由 AI 决定/)
 
-  memory.set('test-mmp:doc:s-custom-compose', JSON.stringify({ ...doc, step: 'compose', composed: '手改后的成稿' }))
+  memory.set('test-mmp:doc:s-custom-compose', JSON.stringify({ ...doc, step: 'compose', composed: '手改后的成稿', composedEdited: true }))
   const customHtml = renderToString(React.createElement(Editor, { sessionId: 's-custom-compose', context: {}, onDeliver() {} }))
   assert.match(customHtml, /手改后的成稿/)
   assert.match(customHtml, /按当前图重新生成/)
 
   const reviewHtml = renderToString(React.createElement(ComposeStep, {
-    doc: { ...doc, step: 'compose', composed: '原稿第一行' },
+    doc: { ...doc, step: 'compose', composed: '原稿第一行', composedEdited: true },
     brief: { task: '', background: '' },
     view: 'map',
     outputTemplate: '',
@@ -297,13 +313,13 @@ test('QuickLibrary renders flat templates and recent history without auto-cached
     draftText: '把首页改好看',
     convo: { available: true, withContext: true, messages: 6, total: 10, chars: 1800 },
     onWithContext() {},
-    withDraft: true,
-    onWithDraft() {},
+    onInsertDraft() {},
+    onInsertFirstPrompt() {},
   }))
   assert.match(ctxHtml, /项目：demo/)
-  assert.match(ctxHtml, /带上输入框/)
-  assert.match(ctxHtml, /已将输入框内容填入左侧「背景」/)
-  assert.match(ctxHtml, /带上会话上下文/)
+  assert.match(ctxHtml, /插入输入框/)
+  assert.match(ctxHtml, /插入当前输入框内容到背景/)
+  assert.match(ctxHtml, /插入会话上下文/)
   assert.match(ctxHtml, />6 条</)
 
   const tableHeroEmptyHtml = renderToString(React.createElement(TableHero, {
@@ -680,6 +696,37 @@ test('editor regressions: standalone task undo, chatApply edge cases, CRLF diff,
   })
 })
 
+test('SettingsCard keeps selectors disabled before settings load so saves cannot clobber stored values', () => {
+  const html = renderToString(React.createElement(SettingsCard))
+  assert.equal((html.match(/<select[^>]*class="mmp-set-select"[^>]*disabled=""/g) || []).length, 2)
+})
+
+test('getSessionChoice retries after a failed request instead of caching the fallback forever', async () => {
+  let attempts = 0
+  configureEditor({
+    storagePrefix: 'test-mmp',
+    request: async action => {
+      if (action !== 'session-model') return {}
+      attempts += 1
+      if (attempts === 1) throw new Error('temporary offline')
+      return { mode: 'session' }
+    },
+    generate: async () => ({ count: 0 }),
+  })
+  try {
+    const sid = 'choice-retry-once'
+    assert.deepEqual(await getSessionChoice(sid), { mode: 'plugin' })
+    assert.deepEqual(await getSessionChoice(sid), { mode: 'session' })
+    assert.equal(attempts, 2)
+  } finally {
+    configureEditor({
+      storagePrefix: 'test-mmp',
+      request: async () => ({}),
+      generate: async () => ({ count: 0 }),
+    })
+  }
+})
+
 test('uiPrimitives, readTextSelection, and archiveIfSent behave consistently', async () => {
   assert.equal(isEditableTarget({ tagName: 'INPUT' }), true)
   assert.equal(isEditableTarget({ tagName: 'TEXTAREA' }), true)
@@ -757,28 +804,142 @@ test('uiPrimitives, readTextSelection, and archiveIfSent behave consistently', a
   assert.equal(getEntry('arc-if-sent').doc.nodes.length, 0)
 })
 
-test('ContextBar shows inline {{会话上下文}} placeholder inside background input only when enabled', () => {
+test('ContextBar offers insert actions for current draft, first prompt, and chat context', () => {
   const offHtml = renderToString(React.createElement(ContextBar, {
     notes: '项目：demo',
     onNotes() {},
-    convo: { available: true, withContext: false, messages: 3, total: 3, chars: 120 },
+    draftText: '把首页改成极简风',
+    convo: { available: true, withContext: false, messages: 3, total: 3, chars: 120, firstPrompt: '把首页改成极简风' },
     onWithContext() {},
-    withDraft: true,
-    onWithDraft() {},
+    onInsertDraft() {},
+    onInsertFirstPrompt() {},
+    templates: [{ id: 'tpl-1', title: '产品方案', nodes: [{ label: '目标' }] }],
+    onInsertTemplate() {},
   }))
   assert.doesNotMatch(offHtml, /mmp-ctx-placeholder/)
   assert.doesNotMatch(offHtml, /\{\{会话上下文\}\}/)
+  assert.match(offHtml, /插入输入框/)
+  assert.match(offHtml, /插入第一段提示词/)
+  assert.match(offHtml, /插入会话上下文/)
+  assert.match(offHtml, /结合模板/)
+  assert.doesNotMatch(offHtml, /mmp-pill-toggle/)
 
   const onHtml = renderToString(React.createElement(ContextBar, {
     notes: '项目：demo',
     onNotes() {},
+    draftText: '把首页改成极简风',
     convo: { available: true, withContext: true, messages: 3, total: 3, chars: 120 },
     onWithContext() {},
-    withDraft: true,
-    onWithDraft() {},
+    onInsertDraft() {},
+    onInsertFirstPrompt() {},
   }))
-  assert.match(onHtml, /class="mmp-context-field"[\s\S]*mmp-ctx-placeholder[\s\S]*\{\{会话上下文\}\}[\s\S]*3 条[\s\S]*仅 AI 参考[\s\S]*aria-label="取消带上会话上下文"/)
+  assert.match(onHtml, /class="mmp-context-field"[\s\S]*mmp-ctx-placeholder[\s\S]*\{\{会话上下文\}\}[\s\S]*3 条[\s\S]*仅 AI 参考[\s\S]*aria-label="移除会话上下文"/)
   assert.doesNotMatch(onHtml, /mmp-ctx-tag/)
+})
+
+test('ContextBar includes the first prompt as real background text without a placeholder', () => {
+  const html = renderToString(React.createElement(ContextBar, {
+    notes: '项目：demo\n第一段提示词：把首页改成极简风',
+    onNotes() {},
+    draftText: '',
+    convo: { available: true, withContext: false, messages: 2, total: 2, chars: 80, firstPrompt: '把首页改成极简风' },
+    onWithContext() {},
+    onInsertDraft() {},
+    onInsertFirstPrompt() {},
+    firstPromptIncluded: true,
+  }))
+  assert.match(html, /插入第一段提示词/)
+  assert.match(html, /第一段提示词已在背景中/)
+  assert.match(html, /<button[^>]*class="mmp-insert-btn"[^>]*disabled=""/)
+  assert.doesNotMatch(html, /\{\{第一段提示词\}\}/)
+})
+
+test('ComposeStep preserves an intentionally cleared prompt when composedEdited is set', () => {
+  const cleared = createDoc({
+    title: '海报',
+    step: 'compose',
+    composed: '',
+    composedEdited: true,
+    nodes: [{ label: '风格', children: [{ label: '极简', answer: true }] }],
+  })
+  assert.equal(cleared.composedEdited, true)
+  const clearedHtml = renderToString(React.createElement(ComposeStep, {
+    doc: cleared,
+    brief: { task: '', background: '' },
+    view: 'map',
+    update() {},
+    onDeliver() {},
+  }))
+  assert.match(clearedHtml, /<textarea[^>]*class="mmp-textarea mmp-input mmp-compose-text"[^>]*><\/textarea>/)
+  assert.match(clearedHtml, /按当前图重新生成/)
+  assert.doesNotMatch(clearedHtml, /请围绕「海报」/)
+
+  const untouched = createDoc({ title: '海报', step: 'compose', nodes: [{ label: '风格', children: [{ label: '极简', answer: true }] }] })
+  const untouchedHtml = renderToString(React.createElement(ComposeStep, {
+    doc: untouched,
+    brief: { task: '', background: '' },
+    view: 'map',
+    update() {},
+    onDeliver() {},
+  }))
+  assert.match(untouchedHtml, /请围绕「海报」/)
+})
+
+test('ensureScopeThread switches to a matching chat thread and keeps map/compose threads separate', () => {
+  const sid = 's-thread-scope'
+  clearChat(sid, { all: true })
+  const mapId = createThread(sid, { scope: 'map', title: '导图对话' })
+  const composeId = createThread(sid, { scope: 'compose', title: '润色对话' })
+  assert.equal(getEntry(sid).activeThreadId, composeId)
+  assert.equal(ensureScopeThread(sid, 'map'), mapId)
+  assert.equal(getEntry(sid).activeThreadId, mapId)
+  assert.equal(ensureScopeThread(sid, 'map'), mapId)
+  assert.equal(ensureScopeThread(sid, 'compose'), composeId)
+  assert.equal(getEntry(sid).activeThreadId, composeId)
+  const freshSid = 's-thread-scope-fresh'
+  clearChat(freshSid, { all: true })
+  const newId = ensureScopeThread(freshSid, 'compose', '润色「色板」')
+  assert.notEqual(newId, composeId)
+  assert.equal(getEntry(freshSid).activeThreadId, newId)
+  assert.equal(getEntry(freshSid).threads.find(t => t.id === newId).scope, 'compose')
+})
+
+test('effort labels localize none/off and lowestEffort prefers an explicit off variant', () => {
+  setLanguage('zh')
+  try {
+    assert.equal(effortName({ id: 'none', name: 'none' }), '不思考')
+    assert.equal(effortName('off'), '不思考')
+    assert.equal(effortName({ id: 'low', name: 'low' }), 'low')
+    assert.equal(lowestEffort({ efforts: [{ id: 'low' }, { id: 'none' }] }), 'none')
+    assert.equal(lowestEffort({ efforts: [{ id: 'high' }], defaultEffort: 'high' }), 'high')
+  } finally {
+    setLanguage('auto')
+  }
+  setLanguage('en')
+  try {
+    assert.equal(effortName('none'), 'Off')
+  } finally {
+    setLanguage('auto')
+  }
+})
+
+test('LibrarySearchPanel renders the shared template search picker used by Combine template', () => {
+  const html = renderToString(React.createElement(LibrarySearchPanel, {
+    autoFocus: false,
+    doc: { title: '' },
+    draft: '',
+    templates: [{ id: 'tpl-1', title: '产品方案', nodes: [{ label: '目标' }] }],
+    searchPlaceholder: '搜索模板…',
+    templateActionLabel: '使用',
+    templateTitle: tpl => `结合模板「${tpl.title}」`,
+    onApplyTemplate() {},
+  }))
+  assert.match(html, /aria-label="筛选历史或模板"/)
+  assert.match(html, /placeholder="搜索模板…"/)
+  assert.match(html, /placeholder="搜索模板…"/)
+  assert.match(html, /产品方案/)
+  assert.match(html, /导图 1 节点/)
+  assert.match(html, /结合模板「产品方案」/)
 })
 
 test('editor UI switches cleanly to English when language is set to en', () => {
@@ -794,14 +955,18 @@ test('editor UI switches cleanly to English when language is set to en', () => {
     const ctxHtml = renderToString(React.createElement(ContextBar, {
       notes: 'Project: demo',
       onNotes() {},
-      convo: { available: true, withContext: true, messages: 3, total: 3, chars: 120 },
+      draftText: 'Make it minimal',
+      convo: { available: true, withContext: true, messages: 3, total: 3, chars: 120, firstPrompt: 'Make it minimal' },
       onWithContext() {},
-      withDraft: true,
-      onWithDraft() {},
+      onInsertDraft() {},
+      onInsertFirstPrompt() {},
     }))
     assert.match(ctxHtml, /\{\{Conversation Context\}\}/)
     assert.match(ctxHtml, /3 msgs/)
     assert.match(ctxHtml, /AI ref only/)
+    assert.match(ctxHtml, /Insert draft/)
+    assert.match(ctxHtml, /Insert first prompt/)
+    assert.match(ctxHtml, /Insert chat context/)
   } finally {
     setLanguage('auto')
   }

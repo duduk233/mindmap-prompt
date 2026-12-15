@@ -33,8 +33,8 @@ export function ComposeStep({
     template: outputTemplate,
     locale,
   })
-  const hasCustom = !!doc.composed
-  const originalText = doc.composed || structured
+  const hasCustom = doc.composedEdited === true
+  const originalText = hasCustom ? doc.composed : structured
   const pendingDrafts = matrixDrafts(doc.matrix)
   const mapStats = progress(doc.nodes)
   const showUnfilledToggle = hasMap && outputSource !== 'table' && mapStats.open > 0
@@ -78,7 +78,11 @@ export function ComposeStep({
             label={t('按当前图重新生成', 'Reset from canvas')}
             kind="ghost"
             title={t('放弃手改或润色结果，恢复为按当前导图/表格实时生成的版本（可 ⌘Z 撤销）', 'Discard manual or polished edits and rebuild live from canvas (⌘Z to undo)')}
-            onClick={() => update(d => ({ ...d, composed: '' }))}
+            onClick={() => update(d => {
+              const next = { ...d, composed: '' }
+              delete next.composedEdited
+              return next
+            })}
           />
         ) : null}
         <Btn
@@ -191,7 +195,7 @@ export function ComposeStep({
               ariaLabel={t('最终提示词', 'Final prompt')}
               composeEditor
               placeholder={t('可直接修改最终提示词，或点上方「AI 润色」', 'Edit the final prompt directly, or click AI Polish above')}
-              onChange={value => update(d => ({ ...d, composed: value }), 'composed')}
+              onChange={value => update(d => ({ ...d, composed: value, composedEdited: true }), 'composed')}
             />
           )}
         </div>

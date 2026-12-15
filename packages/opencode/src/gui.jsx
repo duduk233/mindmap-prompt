@@ -11,6 +11,7 @@ import { L, getLocale, subscribeLocale } from '@mindmap-prompt/editor/i18n.js'
 import { disposePersistence } from '@mindmap-prompt/editor/store.js'
 import { Editor } from '@mindmap-prompt/editor/Editor.jsx'
 import { SettingsPage as EditorSettingsPage } from '@mindmap-prompt/editor/SettingsPage.jsx'
+import { firstPromptFromText } from '@mindmap-prompt/core/conversation.js'
 import css from '@mindmap-prompt/editor/styles.css?inline'
 import { ID, Mindmap, STANDALONE } from './rpc.js'
 import { bindTransport, createPluginReadyGate, generateWithProgress } from './client/api.js'
@@ -46,9 +47,38 @@ function modelChoice(composer) {
   }
 }
 
+/**
+ * Read the session's oldest user message through the OpenCode client instead of
+ * the active (post-compaction) context, so the first prompt survives compaction.
+ */
+function createSessionFirstPrompt(getSession, getClient) {
+  const [state, setState] = createSignal({ sessionId: '', text: '' })
+  let request = 0
+  createEffect(() => {
+    const sessionId = getSession()?.id ?? ''
+    const client = getClient()
+    const seq = ++request
+    setState({ sessionId, text: '' })
+    if (!sessionId || typeof client?.message?.list !== 'function') return
+    client.message.list({ sessionID: sessionId, order: 'asc', type: 'user', limit: 1 }).then(
+      result => {
+        if (seq !== request) return
+        const first = result?.data?.find(message => message?.type === 'user')
+        setState({ sessionId, text: firstPromptFromText(first?.text) })
+      },
+      () => {},
+    )
+  })
+  return () => {
+    const current = state()
+    return current.sessionId === (getSession()?.id ?? '') ? current.text : ''
+  }
+}
+
 function Workbench(props) {
   const { ctx } = props
   const latest = { session: undefined, composer: undefined, close: undefined }
+  const firstPrompt = createSessionFirstPrompt(() => props.session, () => ctx.client)
   const copyText = text => ctx.system.copy(text)
   const getModel = () => ctx.sessions.current()?.key === latest.session?.key ? modelChoice(latest.composer) : undefined
   const onDeliver = async (text, mode) => {
@@ -89,6 +119,7 @@ function Workbench(props) {
     latest.close = props.close
     const sessionId = session?.id ?? STANDALONE
     const canSend = composer?.delivery() !== undefined && composer?.quotable() === true
+    const historicalFirstPrompt = firstPrompt()
     return {
       key: sessionId,
       sessionId,
@@ -96,6 +127,7 @@ function Workbench(props) {
         draft: composer?.text(),
         title: session.server.data.session.get(sessionId)?.title,
         workspace: session.directory,
+        ...historicalFirstPrompt ? { firstPrompt: historicalFirstPrompt } : {},
         ...props.selection ? { selection: props.selection } : {},
       } : { ...props.selection ? { selection: props.selection } : {} },
       embedded: props.layout === 'mmp-panel',

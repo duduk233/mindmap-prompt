@@ -42,10 +42,10 @@ export function parseSelection(value) {
  * @param {string} label
  * @returns {Route}
  */
-function requireRoute(input, label) {
+function requireRoute(input, label, labelEn = label) {
   const { provider, model, reasoningEffort } = extractRouteFields(input)
-  if (!provider || !model) throw badRequest(`${label}不完整：需要 provider 和 model`)
-  if (provider.length > MAX_MODEL_NAME || model.length > MAX_MODEL_NAME) throw badRequest('模型名称过长')
+  if (!provider || !model) throw badRequest(`${label}不完整：需要 provider 和 model`, `${labelEn} is incomplete: provider and model are required`)
+  if (provider.length > MAX_MODEL_NAME || model.length > MAX_MODEL_NAME) throw badRequest('模型名称过长', 'Model name is too long')
   return reasoningEffort ? { provider, model, reasoningEffort } : { provider, model }
 }
 
@@ -58,8 +58,8 @@ export function parseModelSetting(input) {
   const mode = input?.mode
   if (mode === undefined || mode === null || mode === 'default') return { mode: 'default' }
   if (mode === 'composer') return { mode: 'composer' }
-  if (mode !== 'model') throw badRequest(`未知的模型设置：${String(mode)}`)
-  return { mode: 'model', ...requireRoute(input, '模型设置') }
+  if (mode !== 'model') throw badRequest(`未知的模型设置：${String(mode)}`, `Unknown model setting: ${String(mode)}`)
+  return { mode: 'model', ...requireRoute(input, '模型设置', 'Model setting') }
 }
 
 /**
@@ -70,8 +70,8 @@ export function parseModelSetting(input) {
 export function parseSessionChoice(value) {
   if (!value || value.mode === undefined || value.mode === null || value.mode === 'plugin') return { mode: 'plugin' }
   if (value.mode === 'session') return { mode: 'session' }
-  if (value.mode !== 'model') throw badRequest(`未知的会话模型选择：${String(value.mode)}`)
-  return { mode: 'model', ...requireRoute(value, '会话模型选择') }
+  if (value.mode !== 'model') throw badRequest(`未知的会话模型选择：${String(value.mode)}`, `Unknown session model choice: ${String(value.mode)}`)
+  return { mode: 'model', ...requireRoute(value, '会话模型选择', 'Session model choice') }
 }
 
 /**

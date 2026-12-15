@@ -42,9 +42,9 @@ const MAX_HISTORY = 20
  * @returns {ChatRequest}
  */
 export function parseChatRequest(body) {
-  if (!body || typeof body !== 'object') throw badRequest('请求体必须是 JSON 对象')
+  if (!body || typeof body !== 'object') throw badRequest('请求体必须是 JSON 对象', 'Request body must be a JSON object')
   const message = clip(body.message, MAX_FIELD)
-  if (!message) throw badRequest('请输入想追问的内容')
+  if (!message) throw badRequest('请输入想追问的内容', 'Enter a follow-up message')
   const history = Array.isArray(body.history)
     ? body.history
         .filter(item => item && (item.role === 'user' || item.role === 'assistant'))

@@ -1,6 +1,7 @@
 /**
  * Browser-safe session conversation budgeting, sanitization, and empty-state factory.
  */
+import { isEnglish } from './i18n.js'
 
 const CONVERSATION_BUDGET = 12000
 const CONVERSATION_PER_MESSAGE = 3000
@@ -28,27 +29,53 @@ export function extractTextBlocks(content) {
 }
 
 /**
+ * Normalize one stored turn while dropping host-injected reminders and extra
+ * blank lines. Shared by digesting and by the first-prompt lookup.
+ */
+function cleanTurnText(text) {
+  return text
+    .replace(/\r\n?/g, '\n')
+    .replace(/<system-reminder>[\s\S]*?(<\/system-reminder>|$)/g, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
+/**
+ * First paragraph of a user message, clipped to the per-message budget. Used by
+ * digesting and by hosts that read the session's oldest user message separately.
+ * @param {unknown} text
+ * @param {number} [perMessage]
+ */
+export function firstPromptFromText(text, perMessage = CONVERSATION_PER_MESSAGE) {
+  if (typeof text !== 'string') return ''
+  const cleaned = cleanTurnText(text)
+  if (!cleaned) return ''
+  const paragraph = (cleaned.split(/\n[ \t]*\n+/)[0] || cleaned).trim()
+  return paragraph.length > perMessage ? `${paragraph.slice(0, perMessage)}…` : paragraph
+}
+
+/**
  * Format and budget normalized conversation turns (`{ role: 'user' | 'assistant', text: string }[]`)
  * newest-first, stripping `<system-reminder>` blocks and collapsing excessive blank lines.
+ * Also exposes the first paragraph of the first user message as `firstPrompt`.
  * @param {Array<{ role?: string, text?: unknown }>} turns
- * @param {{ budget?: number, perMessage?: number }} [options]
- * @returns {{ available: true, text: string, messages: number, total: number, chars: number, truncated: boolean }}
+ * @param {{ budget?: number, perMessage?: number, locale?: unknown }} [options]
  */
 export function digestConversation(turns, options = {}) {
   const budget = Number.isInteger(options.budget) && options.budget > 0 ? options.budget : CONVERSATION_BUDGET
   const perMessage = Number.isInteger(options.perMessage) && options.perMessage > 0 ? options.perMessage : CONVERSATION_PER_MESSAGE
+  const en = isEnglish(options.locale)
   const formatted = []
+  let firstPrompt = ''
   for (const turn of Array.isArray(turns) ? turns : []) {
     if (!turn || (turn.role !== 'user' && turn.role !== 'assistant')) continue
     if (typeof turn.text !== 'string') continue
-    const cleaned = turn.text
-      .replace(/\r\n?/g, '\n')
-      .replace(/<system-reminder>[\s\S]*?(<\/system-reminder>|$)/g, '')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim()
+    const cleaned = cleanTurnText(turn.text)
     if (!cleaned) continue
-    const excerpt = cleaned.length > perMessage ? `${cleaned.slice(0, perMessage)}…（截断）` : cleaned
-    formatted.push(`${turn.role === 'user' ? '用户' : '助手'}：${excerpt}`)
+    if (!firstPrompt && turn.role === 'user') firstPrompt = firstPromptFromText(cleaned, perMessage)
+    const excerpt = cleaned.length > perMessage ? `${cleaned.slice(0, perMessage)}…${en ? ' (truncated)' : '（截断）'}` : cleaned
+    const sep = en ? ': ' : '：'
+    formatted.push(`${turn.role === 'user' ? (en ? 'User' : '用户') : (en ? 'Assistant' : '助手')}${sep}${excerpt}`)
   }
 
   const kept = []
@@ -67,6 +94,7 @@ export function digestConversation(turns, options = {}) {
   return {
     available: true,
     text,
+    firstPrompt,
     messages: kept.length,
     total: formatted.length,
     chars: text.length,

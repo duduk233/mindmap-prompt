@@ -1,16 +1,16 @@
 /**
- * Session-scoped metadata (background notes, conversation context toggles,
+ * Session-scoped metadata (background notes, context insertion actions,
  * composer draft synchronization) and global editor libraries.
  */
 import {
-  MAX_DRAFT_BG, cleanDraft, followDraft, joinBackground,
-  normalizeText, removeBackgroundDraft, sessionBackground,
+  cleanDraft, followDraft, joinBackground, joinBackgroundFirstPrompt, joinBackgroundTemplate,
+  normalizeText, sessionBackground,
 } from '@mindmap-prompt/core/draft.js'
 import {
   call, onHistoryChanged, onSessionChanged, onSettingsChanged,
   onTemplatesChanged, useHostResource,
 } from './api.js'
-import { L } from './i18n.js'
+import { L, useLocale } from './i18n.js'
 import { useEffect, useMemo, useRef, useState } from './react.js'
 import { useTransientStatus } from './uiPrimitives.js'
 
@@ -21,6 +21,7 @@ function draftChangedOf(stored, draft) {
 }
 
 export function useSessionMeta({ sessionId, context = {}, stored, standalone, update, flash }) {
+  const locale = useLocale()
   const activeSessionRef = useRef(sessionId)
   activeSessionRef.current = sessionId
 
@@ -86,7 +87,7 @@ export function useSessionMeta({ sessionId, context = {}, stored, standalone, up
     setConvo(null)
     call('session-context', { sessionId }).then(
       value => { if (live) setConvo(value) },
-      () => { if (live) setConvo({ available: false, withContext: false }) },
+      () => { if (live) setConvo({ available: false, withContext: false, firstPrompt: '' }) },
     )
     const off = onSessionChanged(sessionId, (action, value) => {
       if (action === 'save-session-context' && live && value) {
@@ -96,16 +97,14 @@ export function useSessionMeta({ sessionId, context = {}, stored, standalone, up
     return () => { live = false; off() }
   }, [sessionId])
 
-  const withDraft = convo?.withDraft !== false
-  const setWithDraft = on => {
-    const targetSid = sessionId
-    const prev = convo?.withDraft
-    setConvo(current => ({ ...current, withDraft: on }))
-    call('save-session-context', { sessionId: targetSid, withDraft: on }).catch(error => {
-      if (activeSessionRef.current === targetSid) setConvo(current => ({ ...current, withDraft: prev }))
-      flash(`${L('保存失败：', 'Save failed: ')}${error.message}`, 'error')
-    })
-  }
+  const historicalFirstPrompt = typeof context.firstPrompt === 'string' ? context.firstPrompt.trim() : ''
+  const firstPrompt = historicalFirstPrompt || (typeof convo?.firstPrompt === 'string' ? convo.firstPrompt : '')
+  const convoWithFirstPrompt = useMemo(
+    () => convo && firstPrompt !== (typeof convo.firstPrompt === 'string' ? convo.firstPrompt : '')
+      ? { ...convo, firstPrompt }
+      : convo,
+    [convo, firstPrompt],
+  )
 
   const contextSeq = useRef(0)
   const setWithContext = on => {
@@ -128,7 +127,6 @@ export function useSessionMeta({ sessionId, context = {}, stored, standalone, up
           setConvo(current => ({
             ...value,
             withContext: seq === contextSeq.current ? true : current?.withContext === true,
-            withDraft: current?.withDraft !== false,
           }))
         },
         () => {},
@@ -158,26 +156,33 @@ export function useSessionMeta({ sessionId, context = {}, stored, standalone, up
   const draftChanged = draftChangedOf(stored, draft)
   const followsComposer = !(stored.nodes.length || stored.matrix) || !draftChanged
   const ownWords = followsComposer && rawDraft ? rawDraft : stored.task || ''
-  const autoNotes = sessionBackground(context)
+  const autoNotes = sessionBackground(context, locale)
   const notesReady = notes !== undefined
-  const defaultNotes = !standalone && withDraft ? joinBackground(autoNotes, ownWords) : autoNotes
+  const defaultNotes = autoNotes
   const effectiveNotes = notesReady && notes !== null ? notes : defaultNotes
   const ownNotes = effectiveNotes.trim()
   const taskText = standalone ? (stored.task || '') : ''
-  const background = standalone ? joinBackground(ownNotes, taskText) : ownNotes
+  const background = standalone ? joinBackground(ownNotes, taskText, locale) : ownNotes
   const brief = useMemo(() => ({ task: taskText, background: ownNotes }), [taskText, ownNotes])
+  const draftIncluded = !standalone && !!rawDraft && joinBackground(ownNotes, rawDraft, locale) === ownNotes
+  const firstPromptIncluded = !standalone && !!firstPrompt && joinBackgroundFirstPrompt(ownNotes, firstPrompt, locale) === ownNotes
 
-  const toggleWithDraft = on => {
-    setWithDraft(on)
-    if (standalone || notes === null || notes === undefined) return
-    if (on) {
-      if (ownWords && !notes.includes(ownWords.slice(0, MAX_DRAFT_BG))) {
-        setNotes(joinBackground(notes, ownWords))
-      }
-    } else {
-      const next = removeBackgroundDraft(notes, ownWords)
-      if (next !== notes) setNotes(next)
-    }
+  const insertDraft = () => {
+    if (standalone || !rawDraft) return
+    const next = joinBackground(ownNotes, rawDraft, locale)
+    if (next !== ownNotes) setNotes(next)
+  }
+
+  const insertFirstPrompt = () => {
+    if (standalone || !firstPrompt) return
+    const next = joinBackgroundFirstPrompt(ownNotes, firstPrompt, locale)
+    if (next !== ownNotes) setNotes(next)
+  }
+
+  const insertTemplate = template => {
+    if (standalone || !template) return
+    const next = joinBackgroundTemplate(ownNotes, template, locale)
+    if (next !== ownNotes) setNotes(next)
   }
 
   useEffect(() => {
@@ -211,10 +216,13 @@ export function useSessionMeta({ sessionId, context = {}, stored, standalone, up
     taskText,
     background,
     brief,
-    convo,
-    withDraft,
+    convo: convoWithFirstPrompt,
     withContextRef,
-    toggleWithDraft,
+    insertDraft,
+    insertFirstPrompt,
+    insertTemplate,
+    draftIncluded,
+    firstPromptIncluded,
     setWithContext,
     outputTemplate,
     templates,

@@ -30,10 +30,10 @@ const MODES = new Set(['matrix', 'rows', 'columns', 'fill'])
  * @returns {MatrixRequest}
  */
 export function parseMatrixRequest(body) {
-  if (!body || typeof body !== 'object') throw badRequest('请求体必须是 JSON 对象')
+  if (!body || typeof body !== 'object') throw badRequest('请求体必须是 JSON 对象', 'Request body must be a JSON object')
   const mode = MODES.has(body.mode) ? body.mode : 'matrix'
   const keyword = clip(body.keyword, MAX_KEYWORD)
-  if (mode === 'matrix' && !keyword) throw badRequest('先写下要展开的关键词')
+  if (mode === 'matrix' && !keyword) throw badRequest('先写下要展开的关键词', 'Enter a topic to expand first')
   const fallback = mode === 'rows' ? 4 : mode === 'columns' ? 3 : 0
   return {
     mode,

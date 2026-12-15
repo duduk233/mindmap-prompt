@@ -5,7 +5,7 @@ export {
 } from '../src/api.js'
 export {
   getEntry, subscribe, setDoc, clearArchivedNotice, undo, redo,
-  createThread, selectThread, deleteThread, appendChat, patchChat, clearChat,
+  createThread, selectThread, deleteThread, ensureScopeThread, appendChat, patchChat, clearChat,
   flushPersistence, disposePersistence,
 } from '../src/store.js'
 export { computeLineDiff, diffSummary } from '../src/diff.js'
@@ -28,8 +28,9 @@ export { MapStep } from '../src/MapStep.jsx'
 export { ComposeStep } from '../src/ComposeStep.jsx'
 export { AiDock } from '../src/AiDock.jsx'
 export { ContextBar } from '../src/WorkspaceChrome.jsx'
+export { LibrarySearchPanel } from '../src/LibraryPicker.jsx'
 export { ModelMenu } from '../src/ModelMenu.jsx'
-export { getSessionChoice, invalidateSessionChoice } from '../src/modelHelpers.js'
+export { getSessionChoice, invalidateSessionChoice, effortName, lowestEffort } from '../src/modelHelpers.js'
 export { hasActiveOverlay, rovingKeyDown, isEditableTarget } from '../src/uiPrimitives.js'
 export { MapTransfer } from '../src/MapTransfer.jsx'
 export { SettingsCard } from '../src/SettingsCard.jsx'

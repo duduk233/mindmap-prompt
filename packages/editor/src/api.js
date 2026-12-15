@@ -57,10 +57,8 @@ function notify(event, detail) {
   globalThis.dispatchEvent?.(new CustomEvent(storageKey(`event:${event}`), { detail }))
 }
 
-const LOCALE_ACTIONS = new Set(['prompts', 'save-prompt', 'reset-prompt'])
-
 export async function call(action, body = {}, signal) {
-  const payload = LOCALE_ACTIONS.has(action) && body && typeof body === 'object' && !('locale' in body)
+  const payload = body && typeof body === 'object' && !('locale' in body)
     ? { ...body, locale: getLocale() }
     : body
   const value = await host.request(action, payload, signal)

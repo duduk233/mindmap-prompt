@@ -1,5 +1,6 @@
 import { abortError, awaitWithSignal } from '@mindmap-prompt/core/async.js'
 import { configureEditor } from '@mindmap-prompt/editor/api.js'
+import { L } from '@mindmap-prompt/editor/i18n.js'
 import { GENERATION_STARTED, ID, Mindmap } from '../rpc.js'
 
 function sleep(ms, signal) {
@@ -42,7 +43,7 @@ export function createPluginReadyGate({ timeoutMs = 8000, intervalMs = 150 } = {
     } catch (error) {
       if (!pollSignal.aborted) throw error
     }
-    throw new Error('提示导图插件的服务端尚未就绪，请稍后重试')
+    throw new Error(L('提示导图插件的服务端尚未就绪，请稍后重试', 'Mindmap Prompt server is not ready yet. Please try again shortly.'))
   }
 
   return {
@@ -106,12 +107,12 @@ export async function generateWithProgress(client, payload, options = {}, onRout
 
 export function bindTransport(transport) {
   async function invoke(method, action, body, signal, onRoute) {
-    if (!transport) throw new Error('提示导图插件未连接到 OpenCode 服务')
+    if (!transport) throw new Error(L('提示导图插件未连接到 OpenCode 服务', 'Mindmap Prompt is not connected to the OpenCode service'))
     try {
       return await transport(method, { action, body }, signal, onRoute)
     } catch (error) {
       if (error?.type === 'rpc.not_found' || error?.type === 'rpc.unavailable') {
-        throw new Error('提示导图插件的服务端未加载，请检查 OpenCode 全局插件设置')
+        throw new Error(L('提示导图插件的服务端未加载，请检查 OpenCode 全局插件设置', 'Mindmap Prompt server plugin is not loaded; check OpenCode global plugin settings'))
       }
       throw new Error(error?.message || String(error), { cause: error })
     }
@@ -132,7 +133,7 @@ export function bindTransport(transport) {
       })
       signal?.throwIfAborted()
       const done = events.at(-1)
-      if (done?.type !== 'done') throw new Error('生成中断，未收到完整结果')
+      if (done?.type !== 'done') throw new Error(L('生成中断，未收到完整结果', 'Generation interrupted before a complete result arrived'))
       for (const event of events) {
         if (announced && event.type === 'route') continue
         onEvent(event.type === 'route' ? { ...event, buffered: true } : event)

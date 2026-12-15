@@ -17,7 +17,7 @@ export function createPromptStore(dir) {
   const serialize = createWriteQueue()
   const file = name => join(dir, `${name}.md`)
   const check = name => {
-    if (!VALID_NAMES.has(name)) throw badRequest(`未知的提示词模板：${String(name)}`)
+    if (!VALID_NAMES.has(name)) throw badRequest(`未知的提示词模板：${String(name)}`, `Unknown prompt template: ${String(name)}`)
     return name
   }
   const read = async (name, locale) => {
@@ -57,8 +57,8 @@ export function createPromptStore(dir) {
     save(name, content, locale) {
       return serialize(async () => {
         check(name)
-        if (typeof content !== 'string') throw badRequest('模板内容必须是文本')
-        if (content.length > MAX) throw badRequest(`模板太长（超过 ${MAX} 字）`)
+        if (typeof content !== 'string') throw badRequest('模板内容必须是文本', 'Template content must be text')
+        if (content.length > MAX) throw badRequest(`模板太长（超过 ${MAX} 字）`, `Template is too long (over ${MAX} characters)`)
         const trimmed = content.trim()
         if (!trimmed || trimmed === DEFAULT_PROMPTS[name].trim() || trimmed === DEFAULT_PROMPTS_EN[name].trim()) {
           return resetFile(name, locale)

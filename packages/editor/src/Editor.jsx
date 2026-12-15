@@ -63,8 +63,9 @@ export function Editor({
   const {
     draft, rawDraft, draftChanged, followsComposer, ownWords,
     notesReady, effectiveNotes, notesStatus, setNotes,
-    taskText, background, brief, convo, withDraft, withContextRef,
-    toggleWithDraft, setWithContext, outputTemplate, templates, history, setHistory,
+    taskText, background, brief, convo, withContextRef,
+    insertDraft, insertFirstPrompt, insertTemplate, draftIncluded, firstPromptIncluded, setWithContext,
+    outputTemplate, templates, history, setHistory,
   } = useSessionMeta({ sessionId, context, stored, standalone, update, flash })
 
   const briefRef = useRef(brief)
@@ -84,7 +85,7 @@ export function Editor({
   const [chatOpen, setChatOpen] = useState(false)
   const rootRef = useRef(null)
 
-  const currentPromptText = useCallback((d = docRef.current) => d.composed || composeFallback(d, {
+  const currentPromptText = useCallback((d = docRef.current) => d.composedEdited === true ? d.composed : composeFallback(d, {
     task: briefRef.current.task,
     background: briefRef.current.background,
     outputSource: resolveOutputSource(d, view),
@@ -140,7 +141,7 @@ export function Editor({
     clearChat(sessionId, { all: true })
     clearPolishState()
     update(d => {
-      const { pendingSend: _, outputSource: __, markUnfilledAsAi: ___, ...rest } = d
+      const { pendingSend: _, outputSource: __, markUnfilledAsAi: ___, composedEdited: ____, ...rest } = d
       return {
         ...rest,
         title: followDraft(d.title, d.draftSeen, draft) ?? '',
@@ -309,13 +310,16 @@ export function Editor({
               status={notesStatus}
               task={standalone ? (stored.task || '') : ''}
               onTask={standalone ? task => update(d => ({ ...d, task }), 'task') : undefined}
-              draftText={ownWords}
+              draftText={rawDraft}
               composerHasDelivered={!!String(context.draft || '').trim() && !draft}
-              fromComposer={followsComposer && !!rawDraft}
+              onInsertDraft={insertDraft}
+              draftIncluded={draftIncluded}
               convo={convo}
               onWithContext={setWithContext}
-              withDraft={withDraft}
-              onWithDraft={toggleWithDraft}
+              onInsertFirstPrompt={insertFirstPrompt}
+              firstPromptIncluded={firstPromptIncluded}
+              templates={templates}
+              onInsertTemplate={insertTemplate}
             />
           }
         />

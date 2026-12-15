@@ -69,6 +69,10 @@ class FakeElement {
     visit(this)
     return matches
   }
+  querySelector(selector) {
+    if (selector === '[data-slot="session-plugin-pill"]') return this.nativePill ?? null
+    return this.querySelectorAll(selector)[0] ?? null
+  }
 }
 
 function fakeDocument(host = null) {
@@ -131,6 +135,18 @@ test('new-session pill mounts into the draft composer, opens the workbench, foll
   assert.equal(doc.observer.connected, false)
   button.dispatch('click')
   assert.equal(opened, 1)
+})
+
+test('new-session pill stays out of the way when the host renders a native draft pill', () => {
+  const host = new FakeElement('div')
+  host.nativePill = new FakeElement('button')
+  const doc = fakeDocument(host)
+  const pill = installNewSessionPill({ document: doc, onOpen() { assert.fail('hidden pill must not open') } })
+  assert.equal(host.firstChild, null)
+  host.nativePill = null
+  doc.setHost(host)
+  assert.equal(host.firstChild.tagName, 'BUTTON')
+  pill.dispose()
 })
 
 test('OpenCode editor and settings entrypoints render with session context', () => {

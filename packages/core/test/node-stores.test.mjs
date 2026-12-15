@@ -9,7 +9,7 @@ import { createHistoryStore } from '../src/node/history.js'
 import { createPromptStore } from '../src/node/prompts.js'
 import { createSessionStore, createSettingsStore } from '../src/node/settings.js'
 import { createTemplateStore } from '../src/node/templates.js'
-import { digestConversation, emptyConversation } from '../src/conversation.js'
+import { digestConversation, emptyConversation, firstPromptFromText } from '../src/conversation.js'
 import { GENERATION_OPS } from '../src/generation.js'
 import {
   createWorkspaceHost, prepareGeneration, resolveHostConfig,
@@ -145,7 +145,7 @@ test('prompt store works when methods are destructured and serializes save/reset
 
 test('digestConversation strips system-reminder, collapses blank lines, clips per-message and budgets newest-first', () => {
   const result = digestConversation([
-    { role: 'user', text: '旧消息一' },
+    { role: 'user', text: '旧消息一\n\n旧消息第二段' },
     { role: 'system', text: '应忽略系统消息' },
     { role: 'assistant', text: '回复<system-reminder>内部注入</system-reminder>\n\n\n\n正文' },
     { role: 'user', text: '新消息二' },
@@ -154,10 +154,27 @@ test('digestConversation strips system-reminder, collapses blank lines, clips pe
   assert.doesNotMatch(result.text, /内部注入|应忽略|旧消息一/)
   assert.doesNotMatch(result.text, /\n{3,}/)
   assert.match(result.text, /新消息二/)
+  assert.equal(result.firstPrompt, '旧消息一')
   assert.equal(result.messages, 2)
   assert.equal('count' in result, false)
   assert.equal(result.total, 3)
   assert.equal(result.truncated, true)
+
+  const english = digestConversation([
+    { role: 'user', text: 'First paragraph\n\nSecond paragraph' },
+    { role: 'assistant', text: 'Reply' },
+  ], { locale: 'en' })
+  assert.equal(english.firstPrompt, 'First paragraph')
+  assert.match(english.text, /User: First paragraph/)
+  assert.match(english.text, /Assistant: Reply/)
+})
+
+test('firstPromptFromText reads a whole message first paragraph even when its session context was compacted', () => {
+  assert.equal(firstPromptFromText('最早的第一段\r\n\r\n第二段'), '最早的第一段')
+  assert.equal(firstPromptFromText('<system-reminder>注入</system-reminder>\n\n正文\n\n后续'), '正文')
+  assert.equal(firstPromptFromText('一二三四五六', 4), '一二三四…')
+  assert.equal(firstPromptFromText(''), '')
+  assert.equal(firstPromptFromText(undefined), '')
 })
 
 test('GENERATION_OPS exposes unified suggest/matrix/compose/chat contracts', () => {
@@ -171,7 +188,7 @@ test('GENERATION_OPS exposes unified suggest/matrix/compose/chat contracts', () 
 
 test('createWorkspaceHost shares stores per dataDir, handles all 18 actions, clears empty background, and fails loudly on conversation error', async () => {
   await withTempDir(async dir => {
-    let convResult = { available: true, text: '用户：你好', count: 1, messages: 1, total: 1, chars: 5, truncated: false }
+    let convResult = { available: true, text: '用户：你好', firstPrompt: '第一段提示词', count: 1, messages: 1, total: 1, chars: 5, truncated: false }
     const hostA = createWorkspaceHost({
       dataDir: dir,
       configModel: { provider: 'cfg', model: 'm1' },
@@ -200,13 +217,22 @@ test('createWorkspaceHost shares stores per dataDir, handles all 18 actions, cle
     assert.deepEqual(await hostA.handleAction('session-model', { sessionId: 's1' }), { mode: 'plugin' })
     await hostA.handleAction('save-session-model', { sessionId: 's1', choice: { mode: 'session' } })
     assert.deepEqual(await hostA.handleAction('session-model', { sessionId: 's1' }), { mode: 'session' })
-    // 6-7. session-context / save-session-context (standalone disables withContext)
-    await hostA.handleAction('save-session-context', { sessionId: 'standalone', withContext: true, withDraft: false })
+    // 6-7. session-context / save-session-context (standalone disables withContext / withFirstPrompt)
+    await hostA.handleAction('save-session-context', { sessionId: 'standalone', withContext: true, withDraft: false, withFirstPrompt: true })
     const standaloneCtx = await hostA.handleAction('session-context', { sessionId: 'standalone' })
     assert.equal(standaloneCtx.withContext, false)
     assert.equal(standaloneCtx.withDraft, false)
-    await hostA.handleAction('save-session-context', { sessionId: 's1', withContext: true })
-    assert.equal((await hostA.handleAction('session-context', { sessionId: 's1' })).withContext, true)
+    assert.equal(standaloneCtx.withFirstPrompt, false)
+    assert.equal(standaloneCtx.firstPrompt, '')
+    await hostA.handleAction('save-session-context', { sessionId: 's1', withContext: true, withFirstPrompt: true })
+    const sessionCtx = await hostA.handleAction('session-context', { sessionId: 's1' })
+    assert.equal(sessionCtx.withContext, true)
+    assert.equal(sessionCtx.withFirstPrompt, true)
+    assert.equal(sessionCtx.firstPrompt, '第一段提示词')
+    // Host-level validation errors localize from the request locale.
+    const englishErr = await hostA.handleAction('session-background', { sessionId: '__proto__', locale: 'en' }).catch(error => error)
+    assert.match(englishErr.message, /Invalid session id/)
+    assert.match((await hostA.handleAction('session-background', { sessionId: '__proto__' }).catch(error => error)).message, /会话 ID 无效/)
     // 8-9. session-background / save-session-background (explicit clear keeps '', null resets to null)
     await hostA.handleAction('save-session-background', { sessionId: 's1', background: '我的背景' })
     assert.deepEqual(await hostA.handleAction('session-background', { sessionId: 's1' }), { background: '我的背景' })
@@ -273,6 +299,14 @@ test('conversation CRLF/emptyConversation, resolveHostConfig, and prepareGenerat
     await assert.rejects(
       () => prepareGeneration(workspace, 'unknown', { request: {} }),
       err => err.status === 404,
+    )
+    await assert.rejects(
+      () => prepareGeneration(workspace, 'chat', { locale: 'en', request: {} }),
+      /Enter a follow-up message/,
+    )
+    await assert.rejects(
+      () => prepareGeneration(workspace, 'chat', { request: {} }),
+      /请输入想追问的内容/,
     )
     // Invalid suggest request throws badRequest before any IO.
     await assert.rejects(

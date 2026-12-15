@@ -5,7 +5,7 @@
 import { applyChatEventToDoc } from '@mindmap-prompt/core/chat.js'
 import { AI_DECIDES, AI_DECIDES_EN, findNode, newId } from '@mindmap-prompt/core/model.js'
 import { outlineText, renderMatrix } from '@mindmap-prompt/core/render.js'
-import { appendChat, createThread, getChatEntry, patchChat, selectThread } from './chatStore.js'
+import { appendChat, ensureScopeThread, getChatEntry, patchChat } from './chatStore.js'
 import { CHAT_KEY, COMPOSE_KEY, ROOT_ID } from './constants.js'
 import { L, getLocale } from './i18n.js'
 import { useCallback, useRef, useState } from './react.js'
@@ -64,13 +64,8 @@ export function useChatAndPolish({
   )
 
   const ensureComposeThread = titleHint => {
-    const existingId = findScopeThread('compose')
-    if (existingId) {
-      selectThread(sessionId, existingId)
-      return existingId
-    }
     const label = titleHint ? L(`润色「${String(titleHint).slice(0, 12)}」`, `Polish "${String(titleHint).slice(0, 16)}"`) : L('润色微调', 'Polish')
-    return createThread(sessionId, { scope: 'compose', title: label })
+    return ensureScopeThread(sessionId, 'compose', label)
   }
 
   const polish = async source => {
@@ -113,7 +108,7 @@ export function useChatAndPolish({
   const acceptPolish = nextText => {
     const text = String(nextText ?? '')
     if (!text.trim()) return
-    update(current => ({ ...current, composed: text }))
+    update(current => ({ ...current, composed: text, composedEdited: true }))
     clearPolishState()
     flash(L('已采用润色结果（⌘Z 可撤销）', 'Applied polished prompt (⌘Z to undo)'))
   }
@@ -131,11 +126,7 @@ export function useChatAndPolish({
     const inCompose = d.step === 'compose'
     if (inCompose && busy.has(COMPOSE_KEY)) abortPolish()
     const scope = inCompose ? 'compose' : 'map'
-    const stateBefore = getChatEntry(sessionId)
-    const activeThread = stateBefore.threads.find(t => t.id === stateBefore.activeThreadId)
-    const targetThreadId = activeThread
-      ? activeThread.id
-      : createThread(sessionId, { scope, title: message.slice(0, 18) })
+    const targetThreadId = ensureScopeThread(sessionId, scope, message.slice(0, 18))
     const targetThread = getChatEntry(sessionId).threads.find(t => t.id === targetThreadId)
     const prior = (targetThread?.messages || [])
       .filter(m => m.status !== 'running' && (m.text || m.changes?.length))

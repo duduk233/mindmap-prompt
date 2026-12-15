@@ -3,7 +3,7 @@
 // emit only `test/.build/client.mjs` without touching `dist/`.
 import { EDITOR_JSX } from '@mindmap-prompt/editor/jsx-config.js'
 import { build, context, transform } from 'esbuild'
-import { readFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rename, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -74,7 +74,21 @@ if (testOnly) {
   await Promise.all([hostCtx.watch(), clientCtx.watch()])
   console.log('watching src/ -> dist/index.js, dist/client.js')
 } else {
-  await rm(join(root, 'dist'), { recursive: true, force: true })
-  await Promise.all([build(hostConfig), build(clientConfig)])
+  // Build to temp files and rename into place so a running dsh desktop's plugin
+  // reload never observes a missing or partially-written dist file.
+  const tmp = await mkdtemp(join(dirname(root), '.dsh-build-'))
+  try {
+    await Promise.all([
+      build({ ...hostConfig, outfile: join(tmp, 'index.js') }),
+      build({ ...clientConfig, outfile: join(tmp, 'client.js') }),
+    ])
+    await mkdir(join(root, 'dist'), { recursive: true })
+    await Promise.all([
+      rename(join(tmp, 'index.js'), join(root, 'dist/index.js')),
+      rename(join(tmp, 'client.js'), join(root, 'dist/client.js')),
+    ])
+  } finally {
+    await rm(tmp, { recursive: true, force: true })
+  }
   console.log('built dist/index.js, dist/client.js')
 }

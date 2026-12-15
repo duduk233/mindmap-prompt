@@ -32,7 +32,7 @@ const MODES = new Set(['children', 'values', 'concretize'])
  * @returns {SuggestRequest}
  */
 export function parseSuggestRequest(body) {
-  if (!body || typeof body !== 'object') throw badRequest('请求体必须是 JSON 对象')
+  if (!body || typeof body !== 'object') throw badRequest('请求体必须是 JSON 对象', 'Request body must be a JSON object')
   const mode = MODES.has(body.mode) ? body.mode : 'children'
   const path = clipList(body.path)
   const root = mode === 'children' && !clip(body.label, MAX_KEYWORD)

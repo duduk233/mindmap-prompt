@@ -22,7 +22,7 @@ export function parseSessionId(value) {
 /** @param {unknown} sessionId */
 export function assertSessionId(sessionId) {
   const id = parseSessionId(sessionId)
-  if (!id) throw badRequest('会话 ID 无效')
+  if (!id) throw badRequest('会话 ID 无效', 'Invalid session id')
   return id
 }
 
@@ -102,17 +102,17 @@ export function createSessionStore(file, limit = 300) {
       return store.update(current => {
         const id = assertSessionId(sessionId)
         if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
-          throw badRequest('会话状态补丁必须是对象')
+          throw badRequest('会话状态补丁必须是对象', 'Session state patch must be an object')
         }
         const sessions = Object.assign(Object.create(null), current.sessions)
         const entry = Object.assign(Object.create(null), sessions[id])
         for (const [key, value] of Object.entries(patch)) {
-          if (FORBIDDEN_KEYS.has(key)) throw badRequest(`非法的字段名：${key}`)
+          if (FORBIDDEN_KEYS.has(key)) throw badRequest(`非法的字段名：${key}`, `Invalid field name: ${key}`)
           if (value === undefined) delete entry[key]
           else entry[key] = value
         }
         if (Buffer.byteLength(JSON.stringify(entry)) > MAX_SESSION_ENTRY_BYTES) {
-          throw badRequest('会话状态数据过大')
+          throw badRequest('会话状态数据过大', 'Session state data is too large')
         }
         delete sessions[id]
         if (!isEmpty(entry)) sessions[id] = entry

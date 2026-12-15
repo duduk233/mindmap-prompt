@@ -26,7 +26,7 @@
  * @typedef {{ rowHeader: string, columns: MatrixColumn[], rows: MatrixRow[] }} Matrix
  * @typedef {{
  *   id: string, title: string, background: string, step: Step,
- *   composed: string, nodes: PromptNode[],
+ *   composed: string, composedEdited?: true, nodes: PromptNode[],
  *   matrix: Matrix | null,
  *   outputSource?: OutputSource,
  *   markUnfilledAsAi?: true,
@@ -130,6 +130,7 @@ export function createDoc(input = {}, options = {}) {
     background: str(safe.background),
     step: safe.step === 'compose' ? 'compose' : 'map',
     composed: str(safe.composed),
+    ...safe.composedEdited === true ? { composedEdited: true } : {},
     nodes: Array.isArray(safe.nodes) ? safe.nodes.map(node => createNode(strip(node))) : [],
     matrix: createMatrix(safe.matrix, options),
     ...OUTPUT_SOURCES.has(safe.outputSource) ? { outputSource: safe.outputSource } : {},
@@ -245,11 +246,12 @@ export function isMatrixRenderable(matrix) {
  */
 export function normalizeHistoryEntry(input) {
   if (!input || typeof input !== 'object' || !input.doc || typeof input.doc !== 'object') {
-    throw badRequest('历史记录格式不正确')
+    throw badRequest('历史记录格式不正确', 'Invalid history entry format')
   }
   const {
     step: _step,
     composed: _composed,
+    composedEdited: _composedEdited,
     draftSeen: _draftSeen,
     delivered: _delivered,
     pendingSend: _pendingSend,

@@ -2,7 +2,7 @@
  * Shared model lookup, display formatting, and per-session choice cache helpers.
  */
 import { call, storageKey } from './api.js'
-import { getLocale } from './i18n.js'
+import { L, getLocale } from './i18n.js'
 
 export const MODEL_SEP = '\u0000'
 const CHOICE_LIMIT = 60
@@ -53,7 +53,12 @@ export function invalidateSessionChoice(sessionId) {
 export function getSessionChoice(sessionId) {
   const key = choiceKey(sessionId)
   if (!choices.has(key)) {
-    rememberSessionChoice(sessionId, call('session-model', { sessionId }).catch(() => ({ mode: 'plugin' })))
+    let pending
+    pending = call('session-model', { sessionId }).catch(() => {
+      if (choices.get(key) === pending) choices.delete(key)
+      return { mode: 'plugin' }
+    })
+    rememberSessionChoice(sessionId, pending)
   }
   return choices.get(key)
 }
@@ -62,10 +67,27 @@ export function findModel(providers, { provider, model }) {
   return (providers || []).find(p => p.id === provider)?.models.find(m => m.id === model)
 }
 
-/** The cheapest effort a model offers (prefer an explicit off / low; else the adapter default). */
+/** Whether an effort id explicitly disables model thinking. */
+export function isNoThinkingEffort(id) {
+  return /^(off|none|disabled)$/i.test(String(id || ''))
+}
+
+/** Display label for a model effort, localizing explicit no-thinking variants. */
+export function effortName(effort) {
+  const id = typeof effort === 'string' ? effort : effort?.id
+  if (isNoThinkingEffort(id)) return L('不思考', 'Off')
+  return (typeof effort === 'object' && effort?.name) || String(id || '')
+}
+
+/** The cheapest effort a model offers (prefer explicit off / none, then low; else the adapter default). */
 export function lowestEffort(model) {
-  const ids = (model?.efforts || []).map(e => e.id)
-  return ids.find(id => /^(off|none|minimal|low)$/i.test(id)) ?? model?.defaultEffort ?? ids[0]
+  const efforts = model?.efforts || []
+  const ids = efforts.map(e => e.id)
+  for (const wanted of ['off', 'none', 'disabled', 'minimal', 'low']) {
+    const found = ids.find(id => String(id).toLowerCase() === wanted)
+    if (found !== undefined) return found
+  }
+  return model?.defaultEffort ?? ids[0]
 }
 
 export function routeText(route) {
@@ -73,5 +95,5 @@ export function routeText(route) {
   const en = getLocale() === 'en'
   const note = (en ? ROUTE_NOTE_EN : ROUTE_NOTE_ZH)[route.source]
   const suffix = note ? (en ? ` (${note})` : `（${note}）`) : ''
-  return `${route.model}${route.reasoningEffort ? ` · ${route.reasoningEffort}` : ''}${suffix}`
+  return `${route.model}${route.reasoningEffort ? ` · ${effortName(route.reasoningEffort)}` : ''}${suffix}`
 }

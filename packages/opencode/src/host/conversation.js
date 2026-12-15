@@ -9,8 +9,9 @@ import { STANDALONE } from '../rpc.js'
  * @param {any} ctx
  * @param {string} sessionId
  * @param {AbortSignal} [signal]
+ * @param {unknown} [locale]
  */
-export async function readConversation(ctx, sessionId, signal) {
+export async function readConversation(ctx, sessionId, signal, locale) {
   if (sessionId === STANDALONE) return emptyConversation('not-loaded')
   try {
     const messages = await ctx.session.context({ sessionID: sessionId }, { signal })
@@ -22,7 +23,7 @@ export async function readConversation(ctx, sessionId, signal) {
         : extractTextBlocks(message.content)
       turns.push({ role: message.type, text })
     }
-    return digestConversation(turns)
+    return digestConversation(turns, { locale })
   } catch (error) {
     signal?.throwIfAborted()
     console.warn(`[mindmap-prompt] reading session ${sessionId} failed:`, error?.message || error)

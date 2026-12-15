@@ -1,13 +1,22 @@
 /**
  * Browser client for the host JSON / NDJSON API.
  */
+import { L, getLocale } from '@mindmap-prompt/editor/i18n.js'
+
 const PREFIX = '/mindmap-prompt/api/'
+
+function localeHeaders() {
+  return { 'content-type': 'application/json', 'x-mindmap-locale': getLocale() }
+}
 
 async function readEnvelope(response) {
   try {
     return await response.json()
   } catch {
-    throw new Error(`插件服务无响应（HTTP ${response.status}）。请确认 dsh-plugin-mindmap-prompt 的 host 部分已加载。`)
+    throw new Error(L(
+      `插件服务无响应（HTTP ${response.status}）。请确认 dsh-plugin-mindmap-prompt 的 host 部分已加载。`,
+      `Plugin service did not respond (HTTP ${response.status}). Make sure the dsh-plugin-mindmap-prompt host half is loaded.`,
+    ))
   }
 }
 
@@ -20,7 +29,7 @@ async function readEnvelope(response) {
 export async function call(action, body = {}, signal) {
   const response = await fetch(PREFIX + action, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: localeHeaders(),
     body: JSON.stringify(body),
     signal,
   })
@@ -41,7 +50,7 @@ export async function call(action, body = {}, signal) {
 export async function stream(action, body, onEvent, signal) {
   const response = await fetch(PREFIX + action, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: localeHeaders(),
     body: JSON.stringify(body),
     signal,
   })
@@ -62,7 +71,7 @@ export async function stream(action, body, onEvent, signal) {
     try {
       event = JSON.parse(trimmed)
     } catch {
-      failure ??= new Error('AI 流式响应解析失败，请重试')
+      failure ??= new Error(L('AI 流式响应解析失败，请重试', 'Failed to parse the AI stream response. Please try again.'))
       return
     }
     if (event.type === 'error') failure = new Error(event.error)
@@ -85,6 +94,6 @@ export async function stream(action, body, onEvent, signal) {
     reader.cancel().catch(() => {})
   }
   if (failure) throw failure
-  if (!done) throw new Error('生成中断，未收到完整结果')
+  if (!done) throw new Error(L('生成中断，未收到完整结果', 'Generation interrupted before a complete result arrived'))
   return done
 }

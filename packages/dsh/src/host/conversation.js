@@ -10,9 +10,10 @@ import { safeGet } from './cordis.js'
  * @param {string | undefined} sessionId
  * @param {AbortSignal} [signal]
  * @param {number} [budget]
- * @returns {Promise<{ available: boolean, reason?: 'no-service' | 'not-loaded' | 'error', text?: string, messages: number, total: number, chars: number, truncated: boolean }>}
+ * @param {unknown} [locale]
+ * @returns {Promise<{ available: boolean, reason?: 'no-service' | 'not-loaded' | 'error', text?: string, firstPrompt?: string, messages: number, total: number, chars: number, truncated: boolean }>}
  */
-export async function readConversation(ctx, sessionId, signal, budget) {
+export async function readConversation(ctx, sessionId, signal, budget, locale) {
   if (!sessionId) return emptyConversation('not-loaded')
   signal?.throwIfAborted()
   const sessions = safeGet(ctx, 'sessions')
@@ -34,7 +35,7 @@ export async function readConversation(ctx, sessionId, signal, budget) {
     if (message.role === 'user' && message.source?.kind && message.source.kind !== 'user') continue
     turns.push({ role: message.role, text: extractTextBlocks(message.content) })
   }
-  return digestConversation(turns, { budget })
+  return digestConversation(turns, { budget, locale })
 }
 
 /**

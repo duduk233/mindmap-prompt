@@ -5,6 +5,7 @@
  * `/mindmap` command and shortcut on that screen.
  */
 const HOST_SELECTOR = '[data-component="new-session"] [data-slot="new-session-composer"]'
+const NATIVE_PILL_SELECTOR = '[data-slot="session-plugin-pill"]'
 const SVG_NS = 'http://www.w3.org/2000/svg'
 
 function createIcon(doc) {
@@ -65,9 +66,13 @@ export function installNewSessionPill(options = {}) {
 
   const sync = () => {
     if (disposed) return
-    if (button && doc.contains?.(button)) return
+    if (button && doc.contains?.(button)) {
+      if (button.parentNode?.querySelector?.(NATIVE_PILL_SELECTOR)) button.remove()
+      else applyText()
+      return
+    }
     const host = doc.querySelector(HOST_SELECTOR)
-    if (!host) {
+    if (!host || host.querySelector?.(NATIVE_PILL_SELECTOR)) {
       button?.remove()
       return
     }

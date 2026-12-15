@@ -65,7 +65,7 @@ Rules: keep every concrete value verbatim; "conversation" is read-only context (
 
 /** What each template is for, shown on the settings page. */
 export const PROMPT_INFO = [
-  { name: 'output', title: '生成的提示词（模板）', description: '第 ② 步「模板生成」的格式，不调用模型。可用占位符：{{task}} 独立模式下的任务原话、{{keyword}} 关键词、{{background}} 顶部可编辑的背景内容（含自动识别与勾选「带上输入框」填入的内容）、{{answers}} 导图的回答、{{table}} 表格、{{table_header}} 表格的行表头、{{notes}} 补充说明；{{#名称}}…{{/名称}} 只在该项非空时保留，{{^名称}}…{{/名称}} 只在该项为空时保留。' },
+  { name: 'output', title: '生成的提示词（模板）', description: '第 ② 步「模板生成」的格式，不调用模型。可用占位符：{{task}} 独立模式下的任务原话、{{keyword}} 关键词、{{background}} 顶部可编辑的背景内容（含自动识别，以及勾选「带上输入框」「带上第一段提示词」填入的内容）、{{answers}} 导图的回答、{{table}} 表格、{{table_header}} 表格的行表头、{{notes}} 补充说明；{{#名称}}…{{/名称}} 只在该项非空时保留，{{^名称}}…{{/名称}} 只在该项为空时保留。' },
   { name: 'polish', title: 'AI 润色', description: '「AI 润色」时给模型的要求：以当前底稿（draft_markdown）为权威输入进行润色。{{#decide_marker}}…{{/decide_marker}} 在存在「交给 AI 决定」标记时保留，{{decide_marker}} 会替换成该标记。' },
   { name: 'guide', title: 'AI 拆解思路', description: '展开导图、生成表格、给候选时共用：AI 的角色，以及把模糊的词一步步拆成具体值的思路。' },
   { name: 'map-rules', title: '导图节点规则', description: 'AI 展开导图时，节点名称、问题、候选要满足的规则。' },
@@ -123,7 +123,7 @@ Rules: keep every concrete value verbatim; "conversation" is read-only context (
 }
 
 export const PROMPT_INFO_EN = [
-  { name: 'output', title: 'Generated Prompt (Template)', description: 'Format for step 2 template assembly (no model call). Placeholders: {{task}} task text in standalone mode, {{keyword}} root topic, {{background}} editable background at top, {{answers}} mind map answers, {{table}} matrix table, {{table_header}} matrix row header, {{notes}} closing notes; {{#name}}…{{/name}} keeps block when non-empty, {{^name}}…{{/name}} when empty.' },
+  { name: 'output', title: 'Generated Prompt (Template)', description: 'Format for step 2 template assembly (no model call). Placeholders: {{task}} task text in standalone mode, {{keyword}} root topic, {{background}} editable background at top (including auto-detected text and content added by Include draft / Include first prompt), {{answers}} mind map answers, {{table}} matrix table, {{table_header}} matrix row header, {{notes}} closing notes; {{#name}}…{{/name}} keeps block when non-empty, {{^name}}…{{/name}} when empty.' },
   { name: 'polish', title: 'AI Polish', description: 'Instructions for AI Polish: revises the current draft (draft_markdown) as authoritative input. {{#decide_marker}}…{{/decide_marker}} is kept when "Let AI decide" items exist, and {{decide_marker}} is replaced with that marker.' },
   { name: 'guide', title: 'AI Decomposition Guide', description: 'Shared by map expansion, matrix generation, and candidate suggestions: defines the AI role and how vague terms are broken down into concrete choices.' },
   { name: 'map-rules', title: 'Mind Map Node Rules', description: 'Rules for node labels, guiding questions, and candidate options when expanding the mind map.' },

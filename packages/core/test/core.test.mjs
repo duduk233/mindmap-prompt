@@ -40,9 +40,11 @@ import {
   parseMarkdownTable, parseMatrixClipboard, parseTsvGrid,
 } from '../src/matrix-exchange.js'
 import {
-  cleanDraft, followDraft, isDeliveredDraft, joinBackground,
-  removeBackgroundDraft, segmentWords, sessionBackground, splitColumns,
+  cleanDraft, followDraft, isDeliveredDraft, joinBackground, joinBackgroundFirstPrompt,
+  joinBackgroundTemplate, templateBackgroundText,
+  removeBackgroundDraft, removeBackgroundFirstPrompt, segmentWords, sessionBackground, splitColumns,
 } from '../src/draft.js'
+import { badRequest, localizeError } from '../src/error.js'
 
 function sample() {
   return createDoc({
@@ -406,6 +408,35 @@ test('draft helpers: segmentation preserves Chinese words, delivered-draft ignor
 
   // Leading-space draft trimming matches removeBackgroundDraft
   assert.equal(removeBackgroundDraft(joinBackground('背景', '  带空格任务  '), '  带空格任务  '), '背景')
+
+  // First-prompt background helper appends and removes real text (no placeholder token).
+  assert.equal(joinBackgroundFirstPrompt('会话：T', '第一段内容'), '会话：T\n第一段提示词：第一段内容')
+  assert.equal(joinBackgroundFirstPrompt('', '第一段内容'), '第一段提示词：第一段内容')
+  assert.equal(joinBackgroundFirstPrompt('会话：T', '第一段内容'), joinBackgroundFirstPrompt('会话：T\n第一段提示词：第一段内容', '第一段内容'))
+  assert.equal(removeBackgroundFirstPrompt('第一段提示词：第一段内容', '第一段内容'), '')
+  assert.equal(removeBackgroundFirstPrompt('会话：T\n第一段提示词：第一段内容\n风格：扁平', '第一段内容'), '会话：T\n风格：扁平')
+
+  // English background labels and errors localize without mixing Chinese.
+  assert.equal(sessionBackground({ title: 'T.', workspace: '/a/b/proj/' }, 'en'), 'Session: T; Project: proj')
+  assert.equal(joinBackground('Context', 'Make it minimal', 'en'), 'Context\nTask: Make it minimal')
+  assert.equal(joinBackgroundFirstPrompt('Context', 'First paragraph', 'en'), 'Context\nFirst prompt: First paragraph')
+  const template = {
+    title: '产品方案',
+    nodes: [{ label: '目标', question: '解决什么问题？', children: [{ label: '指标' }] }],
+    matrix: { columns: [{ label: '优先级', question: '多高？' }], rows: [{ label: '首版' }] },
+  }
+  assert.equal(templateBackgroundText(template, 'zh'), [
+    '结合模板：产品方案',
+    '- 目标：解决什么问题？',
+    '  - 指标',
+    '行：首版',
+    '列：优先级（多高？）',
+  ].join('\n'))
+  assert.match(templateBackgroundText(template, 'en'), /^Template: 产品方案/)
+  assert.equal(joinBackgroundTemplate('背景', template, 'zh'), `背景\n${templateBackgroundText(template, 'zh')}`)
+  assert.equal(joinBackgroundTemplate(`背景\n${templateBackgroundText(template, 'zh')}`, template, 'zh'), joinBackgroundTemplate('背景', template, 'zh'))
+  assert.equal(localizeError(badRequest('中文错误', 'English error'), 'en').message, 'English error')
+  assert.equal(localizeError(badRequest('中文错误', 'English error'), 'zh').message, '中文错误')
 })
 
 test('suggest and matrix parsers handle skippedRefs, long labels, header count, fallbacks, and balanced extractAllJson', () => {

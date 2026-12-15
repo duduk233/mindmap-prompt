@@ -4,6 +4,8 @@
  * 2. Publishable package entrypoints (`main`, `exports`, `files`) exist after build.
  * 3. Source, docs, and config files contain no unresolved merge conflict markers
  *    or stray standalone `debugger` statements.
+ * 4. The OpenCode GUI bundle evaluates in a DOM-less process (the desktop main
+ *    process validates it before the renderer loads it).
  */
 import { access, readdir, readFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
@@ -100,6 +102,36 @@ if (await exists(join(root, '.github'))) await scan(join(root, '.github'))
 if (await exists(join(root, 'docs'))) await scan(join(root, 'docs'))
 await scan(join(root, 'packages'))
 await scan(join(root, 'scripts'))
+
+const guiBundle = join(root, 'packages/opencode/dist/gui-experimental.cjs')
+if (await exists(guiBundle)) {
+  const makeStub = name => new Proxy(function () {}, {
+    get(_target, key) {
+      if (key === '__esModule') return true
+      if (key === 'default') return makeStub(`${name}.default`)
+      if (key === Symbol.toPrimitive || key === 'toString') return () => `[stub ${name}]`
+      return makeStub(`${name}.${String(key)}`)
+    },
+    apply() { return makeStub(`${name}()`) },
+    construct() { return makeStub(`new ${name}`) },
+  })
+  const module = { exports: {} }
+  try {
+    Function('require', 'module', 'exports', await readFile(guiBundle, 'utf8'))(
+      name => name === '@opencode/plugin/gui'
+        ? { Plugin: { define: value => value } }
+        : makeStub(name),
+      module,
+      module.exports,
+    )
+    const plugin = module.exports.default ?? module.exports
+    if (!plugin || typeof plugin !== 'object' || (!plugin.setup && !plugin.main)) {
+      failures.push('packages/opencode/dist/gui-experimental.cjs: does not export a GUI plugin with setup/main')
+    }
+  } catch (error) {
+    failures.push(`packages/opencode/dist/gui-experimental.cjs: failed to evaluate in a DOM-less process (${error.message})`)
+  }
+}
 
 if (failures.length) {
   console.error('Verification failed:')
