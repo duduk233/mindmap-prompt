@@ -1,7 +1,7 @@
 import {
   Command, ComposerPill, MenuItem, Panel, Plugin, SettingsPage, Style, createKeyed,
 } from '@opencode/plugin/gui'
-import { Show, createRenderEffect, createSignal, onCleanup } from 'solid-js'
+import { Show, createEffect, createRenderEffect, createSignal, onCleanup } from 'solid-js'
 import React, { createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
 import { bindReact } from '@mindmap-prompt/editor/react.js'
@@ -14,6 +14,7 @@ import { SettingsPage as EditorSettingsPage } from '@mindmap-prompt/editor/Setti
 import css from '@mindmap-prompt/editor/styles.css?inline'
 import { ID, Mindmap, STANDALONE } from './rpc.js'
 import { bindTransport, createPluginReadyGate, generateWithProgress } from './client/api.js'
+import { installNewSessionPill } from './client/new-session-pill.js'
 import layoutCSS from './client/layout.css?inline'
 
 const TAB = 'workspace'
@@ -183,6 +184,16 @@ export default Plugin.define({
       })
     }
 
+    const newSessionPill = installNewSessionPill({
+      onOpen: open,
+      label: tTitle(),
+      title: tTitle(),
+    })
+    createEffect(() => {
+      const text = tTitle()
+      newSessionPill.update(text, text)
+    })
+
     ctx.add(Command, {
       id: 'open',
       title: L('打开提示导图', 'Open Mindmap Prompt'),
@@ -241,6 +252,7 @@ export default Plugin.define({
     })
 
     return () => {
+      newSessionPill.dispose()
       offLocale()
       disposePersistence()
     }

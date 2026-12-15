@@ -50,7 +50,7 @@
 
 | 适配宿主 | 打开方式 | 宿主专项说明 |
 |---|---|---|
-| **OpenCode Desktop**（`2.4.3+`） | 输入框上方 **「提示导图」**、`/mindmap` 或 `⌘⇧M` | [packages/opencode/README.md](packages/opencode/README.md) |
+| **OpenCode Desktop**（`2.4.3+`） | 输入框上方 **「提示导图」**（含新会话草稿）、`/mindmap` 或 `⌘⇧M` | [packages/opencode/README.md](packages/opencode/README.md) |
 | **DeepSeek Harness**（`dsh`） | 输入框左下角 **「提示导图」**（支持划选关键词带入，流式生长） | [packages/dsh/README.md](packages/dsh/README.md) |
 
 <details open>

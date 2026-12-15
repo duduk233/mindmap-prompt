@@ -50,7 +50,7 @@ Requirements: **Node.js 22.19+**. Pick your supported host:
 
 | Host | How to open | Host docs |
 |---|---|---|
-| **OpenCode Desktop** (`2.4.3+`) | **"Mindmap Prompt"** pill above composer, `/mindmap`, or `⌘⇧M` | [packages/opencode/README.md](packages/opencode/README.md) |
+| **OpenCode Desktop** (`2.4.3+`) | **"Mindmap Prompt"** pill above composer (including new-session drafts), `/mindmap`, or `⌘⇧M` | [packages/opencode/README.md](packages/opencode/README.md) |
 | **DeepSeek Harness** (`dsh`) | **"Mindmap Prompt"** button at bottom-left of composer (streaming growth + selection seed) | [packages/dsh/README.md](packages/dsh/README.md) |
 
 <details open>
