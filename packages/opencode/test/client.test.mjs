@@ -149,6 +149,42 @@ test('new-session pill stays out of the way when the host renders a native draft
   pill.dispose()
 })
 
+test('new-session pill does not loop when a textContent write triggers the observer', () => {
+  const host = new FakeElement('div')
+  const doc = fakeDocument(host)
+  const pill = installNewSessionPill({ document: doc, label: '提示导图', title: '提示导图' })
+  const button = host.firstChild
+  const labelElement = button.querySelectorAll('.mmp-new-session-pill-label')[0]
+
+  // Chromium replaces the text node on every textContent assignment, even with the same
+  // value, and reports a childList mutation. Model that to catch feedback loops.
+  let text = labelElement.textContent
+  let notifications = 0
+  Object.defineProperty(labelElement, 'textContent', {
+    get: () => text,
+    set: value => {
+      text = String(value)
+      notifications += 1
+      if (notifications > 10) throw new Error('MutationObserver feedback loop')
+      doc.observer.trigger()
+    },
+  })
+
+  // A DOM mutation while the pill is already mounted must not rewrite the label.
+  doc.observer.trigger()
+  assert.equal(notifications, 0)
+
+  pill.update('Mindmap Prompt')
+  assert.equal(notifications, 1)
+  assert.equal(labelElement.textContent, 'Mindmap Prompt')
+
+  // Updating to the same label is a no-op, not another mutation.
+  pill.update('Mindmap Prompt')
+  assert.equal(notifications, 1)
+
+  pill.dispose()
+})
+
 test('OpenCode editor and settings entrypoints render with session context', () => {
   const settingsHtml = renderToString(React.createElement(SettingsPage))
   assert.match(settingsHtml, /AI 使用的模型/)

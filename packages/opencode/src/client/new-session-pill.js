@@ -46,9 +46,11 @@ export function installNewSessionPill(options = {}) {
 
   const applyText = () => {
     if (!button) return
-    labelElement.textContent = label
-    button.setAttribute('aria-label', title)
-    button.title = title
+    // Assigning textContent replaces the text node even when the value is unchanged, which
+    // would re-trigger this plugin's body-wide MutationObserver. Only write when it differs.
+    if (labelElement.textContent !== label) labelElement.textContent = label
+    if (button.getAttribute('aria-label') !== title) button.setAttribute('aria-label', title)
+    if (button.title !== title) button.title = title
   }
 
   const ensureButton = () => {
@@ -68,7 +70,6 @@ export function installNewSessionPill(options = {}) {
     if (disposed) return
     if (button && doc.contains?.(button)) {
       if (button.parentNode?.querySelector?.(NATIVE_PILL_SELECTOR)) button.remove()
-      else applyText()
       return
     }
     const host = doc.querySelector(HOST_SELECTOR)
